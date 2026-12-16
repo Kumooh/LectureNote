@@ -1,0 +1,20 @@
+# Starts the lecture web page at boot, without waiting for a network: it answers on every address as
+# soon as a network comes up. Recording itself is lecture-capture.service, which works offline.
+[Unit]
+Description=Lecture notes web page
+Wants=lecture-capture.service
+After=lecture-capture.service
+
+[Service]
+WorkingDirectory=%h/Desktop/raspi
+ExecStart=/usr/bin/python3 %h/Desktop/raspi/lecture.py --host 0.0.0.0 --port 8080
+Environment=PYTHONUNBUFFERED=1
+StandardOutput=append:%h/Desktop/raspi/lectures/lecture-app.log
+StandardError=inherit
+Restart=on-failure
+RestartSec=5
+# a recording in progress goes on in lecture-capture; the next start takes it over
+TimeoutStopSec=30
+
+[Install]
+WantedBy=default.target

@@ -1,0 +1,1631 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <meta name="description" content="강의를 녹화하거나 영상을 올려 강의 노트를 만듭니다.">
+    <title>강의 기록</title>
+    <link rel="stylesheet" href="/assets/katex.min.css">
+    <link rel="preload" href="/assets/fonts/HostGrotesk-latin.woff2" as="font" type="font/woff2" crossorigin>
+    <style>
+      /* Hallmark · shape: app screen · genre: modern-minimal · theme: Console (deal 1/3, seed lecture-recorder-raspberry-start-9285·33abb9ca·2026-12-05·r0) · redesign: full
+       * nav: top bar, a wordmark, one link and the connection state · signature: the reading, a mono clock or percent over a cool meter, on the landing panel and every live screen · states: loading, empty, error, full · console: graphite
+       * axes: dark/grotesk-sans/chromatic-amber · posture: restrained · contrast: pass · v2.0.0 */
+      /* Hallmark · pre-emit critique: P_4 H_4 E_4 S_4 R_4 V_3 · weakest: V, Host Grotesk has no Hangul so Korean sets in the system face; the mono readings and the seams carry the voice */
+      :root {
+        color-scheme: dark;
+        --space-3xs: 2px; --space-2xs: 4px; --space-xs: 8px; --space-sm: 12px; --space-md: 16px; --space-lg: 24px; --space-xl: 40px; --space-2xl: 64px;
+        --text-xs: .75rem; --text-sm: .875rem; --text-md: 1rem; --text-lg: 1.2rem; --text-xl: 1.44rem; --text-2xl: 1.728rem; --text-3xl: 2.074rem;
+        --text-reading: 3rem; --text-reading-s: 1.728rem;
+        --ease-out: cubic-bezier(.16, 1, .3, 1);
+        --dur-micro: 120ms; --dur-short: 220ms;
+        --container: 1200px; --gutter: 32px;
+        --color-paper: oklch(17% .008 250); --color-paper-2: oklch(21% .009 250); --color-paper-3: oklch(13.5% .007 250);
+        --color-ink: oklch(95% .005 250); --color-ink-2: oklch(83% .008 250); --color-muted: oklch(71% .01 250);
+        --color-rule: oklch(31% .01 250); --color-rule-2: oklch(42% .012 250);
+        --color-accent: oklch(82% .15 80); --color-accent-ink: oklch(18% .04 75); --color-accent-soft: oklch(29% .05 80); --color-focus: oklch(82% .15 80);
+        --color-cool: oklch(77% .12 245); --color-cool-soft: oklch(29% .05 245);
+        --color-print-paper: oklch(100% 0 0); --color-print-ink: oklch(20% .01 250); --color-print-muted: oklch(45% .01 250);
+        --color-print-rule: oklch(80% .005 250); --color-print-wash: oklch(96% .003 250);
+        --color-ok: oklch(76% .15 150); --color-bad: oklch(70% .17 25); --color-bad-soft: oklch(24.5% .035 25);
+        --font-display: "Host Grotesk", "Pretendard", "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", ui-sans-serif, system-ui, sans-serif;
+        --font-body: var(--font-display);
+        --font-outlier: "Atkinson Hyperlegible Mono", ui-monospace, "SFMono-Regular", Consolas, monospace;
+        --radius-card: 10px; --radius-pill: 6px; --radius-chip: 4px; --rule-hair: 1px;
+        --tracking-display: -.03em
+      }
+      /* served from web_vendor/fonts so the page works on the Pi hotspot without internet; Latin only, Hangul falls to the system face */
+      @font-face { font-family: "Host Grotesk"; src: url("/assets/fonts/HostGrotesk-latin.woff2") format("woff2"); font-weight: 300 800; font-style: normal; font-display: swap; unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD }
+      @font-face { font-family: "Atkinson Hyperlegible Mono"; src: url("/assets/fonts/AtkinsonHyperlegibleMono-latin.woff2") format("woff2"); font-weight: 200 800; font-style: normal; font-display: swap; unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD }
+
+      *, *::before, *::after { box-sizing: border-box }
+      html, body { overflow-x: clip }
+      html { scrollbar-color: var(--color-muted) var(--color-paper) }
+      body {
+        margin: 0; background: var(--color-paper); color: var(--color-ink); font-family: var(--font-body); font-size: var(--text-md); line-height: 1.55;
+        -webkit-font-smoothing: antialiased; word-break: keep-all; overflow-wrap: break-word; caret-color: var(--color-accent)
+      }
+      ::selection { background: color-mix(in oklab, var(--color-accent) 25%, transparent) }
+      [hidden] { display: none !important }
+      a { color: inherit; text-decoration-color: var(--color-rule-2); text-decoration-thickness: 1px; text-underline-offset: .18em }
+      a:hover { text-decoration-color: var(--color-accent) }
+      button, input, select { font: inherit; color: inherit }
+      :focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px }
+      h1, h2, h3 { margin: 0; font-family: var(--font-display); font-weight: 500; letter-spacing: var(--tracking-display); line-height: 1.15; overflow-wrap: break-word; min-width: 0; text-wrap: balance }
+      h1 { font-size: var(--text-2xl) }
+      h2 { font-size: var(--text-lg) }
+      p { margin: 0; text-wrap: pretty }
+      .num { font-variant-numeric: tabular-nums }
+      .measured { font-family: var(--font-outlier); font-variant-numeric: tabular-nums slashed-zero; letter-spacing: 0 }
+      .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap }
+      .muted { color: var(--color-muted) }
+      .small { font-size: var(--text-sm); color: var(--color-muted) }
+      .small:empty, .error:empty { display: none }
+      .error { color: var(--color-bad); font-size: var(--text-sm) }
+
+      /* controls: the pair, amber fill for the one primary action, a hairline outline for the rest */
+      .btn {
+        display: inline-flex; align-items: center; justify-content: center; gap: var(--space-xs);
+        min-height: 40px; padding: var(--space-xs) var(--space-md); border-radius: var(--radius-pill); border: var(--rule-hair) solid var(--color-rule-2);
+        background: var(--color-paper-2); color: var(--color-ink); font-weight: 500; text-decoration: none; cursor: pointer; white-space: nowrap;
+        transition: background-color var(--dur-micro) var(--ease-out), border-color var(--dur-micro) var(--ease-out), color var(--dur-micro) var(--ease-out)
+      }
+      .btn:hover:not(:disabled) { background: color-mix(in oklab, var(--color-paper-2), var(--color-ink) 8%); border-color: var(--color-muted) }
+      .btn:active:not(:disabled) { background: var(--color-paper-3) }
+      .btn:disabled { background: var(--color-paper-3); border-color: var(--color-rule); color: var(--color-muted); cursor: not-allowed }
+      .btn.primary { background: var(--color-accent); border-color: var(--color-accent); color: var(--color-accent-ink) }
+      .btn.primary:hover:not(:disabled) { background: color-mix(in oklab, var(--color-accent), var(--color-ink) 18%); border-color: transparent }
+      .btn.primary:active:not(:disabled) { background: color-mix(in oklab, var(--color-accent), var(--color-paper) 12%) }
+      .btn.primary:disabled { background: var(--color-accent-soft); border-color: var(--color-accent-soft); color: var(--color-muted) }
+      .btn.quiet { background: transparent; border-color: transparent }
+      .btn.quiet:hover:not(:disabled) { background: var(--color-paper-2); border-color: var(--color-rule) }
+      .btn.danger { color: var(--color-bad) }
+      .btn.danger:hover:not(:disabled) { background: var(--color-bad-soft); border-color: var(--color-bad) }
+      .btn.small-btn { min-height: 32px; padding: var(--space-2xs) var(--space-sm); font-size: var(--text-sm) }
+      input, select {
+        width: 100%; min-height: 40px; padding: var(--space-xs) var(--space-sm); border: var(--rule-hair) solid var(--color-rule); border-radius: var(--radius-pill);
+        background: var(--color-paper-3); color: var(--color-ink);
+        transition: border-color var(--dur-micro) var(--ease-out)
+      }
+      input::placeholder { color: var(--color-muted) }
+      input:hover, select:hover { border-color: var(--color-rule-2) }
+      input:disabled, select:disabled { background: var(--color-paper-2); color: var(--color-muted); cursor: not-allowed }
+      input:invalid { border-color: var(--color-bad) }
+      input[type=number] { font-family: var(--font-outlier); font-variant-numeric: tabular-nums slashed-zero }
+      select {
+        appearance: none; padding-right: var(--space-xl);
+        background-image: linear-gradient(45deg, transparent 50%, var(--color-muted) 50%), linear-gradient(135deg, var(--color-muted) 50%, transparent 50%);
+        background-position: calc(100% - 20px) 50%, calc(100% - 15px) 50%; background-size: 5px 5px; background-repeat: no-repeat
+      }
+      input[type=checkbox] { width: 18px; min-height: 18px; margin: 0; accent-color: var(--color-accent) }
+      label { font-size: var(--text-sm); color: var(--color-muted) }
+
+      /* shell */
+      .topbar { border-bottom: var(--rule-hair) solid var(--color-rule); background: var(--color-paper); position: sticky; top: 0; z-index: 5 }
+      .bar { max-width: var(--container); margin: auto; padding: 0 var(--gutter); min-height: 56px; display: flex; align-items: center; gap: var(--space-lg) }
+      .wordmark { font-weight: 500; letter-spacing: var(--tracking-display); text-decoration: none; margin-right: auto }
+      .bar nav a { color: var(--color-muted); text-decoration: none; font-size: var(--text-sm); font-weight: 500; padding: var(--space-sm) 0 }
+      .bar nav a:hover, .bar nav a[aria-current=page] { color: var(--color-ink) }
+      #connection { font-size: var(--text-sm); color: var(--color-bad) }
+      #connection:empty { display: none }
+      main { max-width: var(--container); margin: auto; padding: var(--space-xl) var(--gutter) var(--space-2xl) }
+      .view { display: grid; gap: var(--space-lg); min-width: 0 }
+      .head { display: grid; gap: var(--space-xs); min-width: 0 }
+      .back { font-size: var(--text-sm); color: var(--color-muted); text-decoration: none; width: fit-content; padding: var(--space-2xs) 0 }
+      .back:hover { color: var(--color-ink) }
+
+      /* surfaces: a hairline panel, and panels cut from one surface by 1px seams */
+      .panel { background: var(--color-paper-2); color: var(--color-ink); border: var(--rule-hair) solid var(--color-rule); border-radius: var(--radius-card); padding: var(--space-lg); min-width: 0 }
+      .seams { display: grid; gap: var(--rule-hair); background: var(--color-rule); border: var(--rule-hair) solid var(--color-rule); border-radius: var(--radius-card); overflow: hidden }
+      .seams > * { background: var(--color-paper-2); min-width: 0 }
+      .row-actions { display: flex; flex-wrap: wrap; gap: var(--space-xs); align-items: center }
+
+      /* the reading: what an instrument measured, set large in the mono face */
+      .reading { display: grid; gap: var(--space-2xs) }
+      .reading-label { font-size: var(--text-sm); font-weight: 500; color: var(--color-muted) }
+      .reading-label[data-live=true] { color: var(--color-accent) }
+      #homeVideoState[data-live=true] { color: var(--color-cool) }
+      .reading-value, .big { font-family: var(--font-outlier); font-weight: 400; font-size: var(--text-reading); line-height: 1; letter-spacing: -.04em; font-variant-numeric: tabular-nums slashed-zero; color: var(--color-ink) }
+      .reading-value[data-idle=true] { color: var(--color-muted) }
+
+      /* the meter: a cool trace in a sunk track */
+      .slot { position: relative; height: 8px; border-radius: 2px; background: var(--color-paper-3); border: var(--rule-hair) solid var(--color-rule); overflow: hidden }
+      .slot-fill { position: absolute; inset: 0; transform-origin: left; transform: scaleX(0); background: var(--color-cool); transition: transform var(--dur-short) var(--ease-out) }
+      .slot.tall { height: 12px }
+
+      /* landing: one surface, two halves */
+      .split { grid-template-columns: repeat(2, minmax(0, 1fr)) }
+      .half {
+        display: grid; grid-template-rows: auto 1fr auto auto; gap: var(--space-lg); padding: var(--space-xl); min-height: 30rem; text-decoration: none; color: var(--color-ink);
+        transition: background-color var(--dur-micro) var(--ease-out)
+      }
+      .half:hover { background: color-mix(in oklab, var(--color-paper-2), var(--color-ink) 4%) }
+      .half:focus-visible { outline-offset: -4px }
+      .half[aria-disabled=true] { background: var(--color-paper-3); color: var(--color-muted); pointer-events: none }
+      .half h1 { font-size: var(--text-3xl) }
+      .half .lead { color: var(--color-muted); max-width: 32ch; margin-top: var(--space-sm) }
+      .half .reading { align-self: end }
+      .half .btn { justify-self: start }
+
+      /* settings form */
+      .form { display: grid; gap: 0 }
+      .field { display: grid; grid-template-columns: minmax(0, 12rem) minmax(0, 1fr); gap: var(--space-xs) var(--space-lg); padding: var(--space-md) 0; border-top: var(--rule-hair) solid var(--color-rule); align-items: start }
+      .field:first-child, .field[hidden] + .field { border-top: 0; padding-top: 0 }
+      .field > label { padding-top: var(--space-xs); color: var(--color-ink); font-size: var(--text-md); font-weight: 500 }
+      .field-body { display: grid; gap: var(--space-xs); min-width: 0 }
+      .inline { display: flex; align-items: center; gap: var(--space-sm) }
+      .inline input[type=number] { width: 7rem }
+      .model-state { display: flex; flex-wrap: wrap; gap: var(--space-xs) var(--space-sm); align-items: center; font-size: var(--text-sm); color: var(--color-muted); font-variant-numeric: tabular-nums }
+      .model-state[data-bad=true] { color: var(--color-bad) }
+      .check { display: flex; gap: var(--space-xs); align-items: center; color: var(--color-muted); font-size: var(--text-sm); min-height: 36px }
+      details.advanced { border-top: var(--rule-hair) solid var(--color-rule); padding-top: var(--space-sm) }
+      details.advanced summary { cursor: pointer; color: var(--color-muted); font-weight: 500; min-height: 36px; padding: var(--space-xs) 0 }
+      details.advanced summary:hover { color: var(--color-ink) }
+      .gen-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr)); gap: var(--space-md); padding: var(--space-md) 0 }
+      .gen-grid div { display: grid; gap: var(--space-2xs) }
+      .start-bar { display: flex; flex-wrap: wrap; gap: var(--space-md); align-items: center; justify-content: space-between; border-top: var(--rule-hair) solid var(--color-rule); padding-top: var(--space-lg); margin-top: var(--space-md) }
+      .devices { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr)); gap: var(--space-sm) var(--space-lg); margin: 0; font-size: var(--text-sm) }
+      .devices dt { color: var(--color-muted); font-weight: 500 }
+      .devices dd { margin: 0; color: var(--color-ink-2) }
+      .devices div { display: grid; gap: var(--space-3xs); min-width: 0 }
+      .recommend { display: grid; gap: var(--space-sm); padding: var(--space-md); margin: var(--space-md) 0 var(--space-xs); border-inline-start: 2px solid var(--color-cool); background: var(--color-paper-3) }
+      .recommend-title { font-weight: 500 }
+      .recommend dd { font-family: var(--font-outlier); font-variant-numeric: tabular-nums slashed-zero; color: var(--color-ink) }
+      .blockers { margin: 0; padding: var(--space-sm) var(--space-md) var(--space-sm) var(--space-xl); display: grid; gap: var(--space-2xs); font-size: var(--text-sm); color: var(--color-bad); background: var(--color-bad-soft); border-radius: var(--radius-pill) }
+
+      /* video pick */
+      .drop {
+        position: relative; display: grid; place-items: center; align-content: center; gap: var(--space-sm); text-align: center; min-height: 280px; padding: var(--space-xl);
+        border: var(--rule-hair) dashed var(--color-rule-2); border-radius: var(--radius-card); background: var(--color-paper-3); cursor: pointer;
+        transition: border-color var(--dur-micro) var(--ease-out), background-color var(--dur-micro) var(--ease-out)
+      }
+      .drop:hover, .drop[data-over=true] { border-color: var(--color-accent); background: var(--color-paper-2) }
+      .drop:focus-within { outline: 2px solid var(--color-focus); outline-offset: 2px }
+      .drop strong { font-weight: 500; font-size: var(--text-xl); letter-spacing: var(--tracking-display) }
+      .drop input { position: absolute; width: 1px; height: 1px; opacity: 0 }
+      .picked { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--space-md); align-items: center }
+      .picked-name { font-size: var(--text-lg); font-weight: 500; overflow-wrap: anywhere; min-width: 0 }
+
+      /* progress */
+      .meter { display: grid; gap: var(--space-md) }
+      .meter-top { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: end; gap: var(--space-md) }
+      .meter-top.small { align-items: baseline }
+      .stages { list-style: none; margin: 0; padding: 0; grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr)) }
+      .stages li { padding: var(--space-sm) var(--space-md); color: var(--color-muted); font-size: var(--text-sm); font-weight: 500; display: grid; gap: var(--space-3xs) }
+      .stages li[data-state=done] { color: var(--color-ink-2) }
+      .stages li[data-state=done] small { color: var(--color-ok) }
+      .stages li[data-state=current] { background: var(--color-accent-soft); color: var(--color-accent) }
+      .stages small { font-weight: 400; font-size: var(--text-sm); color: inherit }
+      .dedup { display: grid; gap: var(--space-xs) }
+      .dedup-grid { list-style: none; margin: var(--space-xs) 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 8.5rem), 1fr)); gap: var(--space-sm); max-height: 560px; overflow: auto }
+      .dedup-grid li { display: grid; gap: var(--space-3xs); align-content: start; font-size: var(--text-sm); min-width: 0 }
+      .dedup-grid img { width: 100%; height: auto; display: block; border-radius: var(--radius-pill); background: var(--color-paper-3) }
+      .dedup-grid li[data-kept=false] img { opacity: .55 }
+      .dedup-grid .name { font-family: var(--font-outlier); font-variant-numeric: tabular-nums slashed-zero; display: flex; justify-content: space-between; gap: var(--space-xs) }
+      .dedup-grid .verdict { color: var(--color-ok) }
+      .dedup-grid li[data-kept=false] .verdict { color: var(--color-muted) }
+      .dedup-grid .why { color: var(--color-muted); overflow-wrap: anywhere }
+      .stages button { all: unset; box-sizing: border-box; display: grid; gap: var(--space-3xs); width: 100%; height: 100%; padding: var(--space-sm) var(--space-md); cursor: pointer }
+      .stages li:has(button) { padding: 0 }
+      .stages button:hover span { text-decoration: underline; text-decoration-color: var(--color-accent) }
+      .stages button:focus-visible { outline: 2px solid var(--color-accent); outline-offset: -2px }
+      .stages button[aria-pressed=true] { box-shadow: inset 0 -2px 0 var(--color-cool) }
+      .stream-head { display: flex; justify-content: space-between; gap: var(--space-md); align-items: center; flex-wrap: wrap }
+      .chip { display: inline-flex; align-items: center; min-height: 24px; padding: 0 var(--space-xs); border: var(--rule-hair) solid var(--color-rule-2); border-radius: var(--radius-chip); background: var(--color-cool-soft); color: var(--color-cool); font-size: var(--text-sm); font-weight: 500 }
+      .chip:empty { display: none }
+      .stream {
+        margin: 0; max-height: 380px; min-height: 140px; overflow: auto; padding: var(--space-md); border-radius: var(--radius-pill); border: var(--rule-hair) solid var(--color-rule);
+        background: var(--color-paper-3); white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; line-height: 1.7; color: var(--color-ink-2)
+      }
+      .stream[data-live=true]::after { content: ''; display: inline-block; width: .5em; height: 1.1em; margin-left: var(--space-3xs); vertical-align: -.2em; background: var(--color-cool); animation: caret 1s steps(1) infinite }
+      @keyframes caret { 50% { opacity: 0 } }
+
+      /* recording live */
+      .figures { grid-template-columns: repeat(4, minmax(0, 1fr)) }
+      .figure { display: grid; gap: var(--space-2xs); padding: var(--space-md) var(--space-lg) }
+      .figure strong { font-family: var(--font-outlier); font-weight: 400; font-size: var(--text-reading-s); line-height: 1.1; font-variant-numeric: tabular-nums slashed-zero }
+      .figure span { font-size: var(--text-sm); font-weight: 500; color: var(--color-muted); font-variant-numeric: tabular-nums }
+      .live-grid { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: var(--space-lg); align-items: start }
+      .live-grid .panel, .side { gap: var(--space-sm) }
+      .live-grid .panel > h2:not(:first-child), .side > h2:not(:first-child) { margin-top: var(--space-sm); padding-top: var(--space-md); border-top: var(--rule-hair) solid var(--color-rule) }
+      .snapshot { width: 100%; aspect-ratio: 4 / 3; object-fit: contain; background: var(--color-paper-3); border: var(--rule-hair) solid var(--color-rule); border-radius: var(--radius-pill); display: block }
+      .snapshot-empty { aspect-ratio: 4 / 3; display: grid; place-items: center; background: var(--color-paper-3); border: var(--rule-hair) solid var(--color-rule); border-radius: var(--radius-pill); color: var(--color-muted); font-size: var(--text-sm); padding: var(--space-md); text-align: center }
+      .text-tail { white-space: pre-wrap; overflow-wrap: anywhere; color: var(--color-ink-2); max-height: 220px; overflow: auto; font-size: var(--text-sm); line-height: 1.7 }
+
+      /* records */
+      .table-wrap { overflow-x: auto; padding: var(--space-xs) var(--space-lg) }
+      table { width: 100%; border-collapse: collapse; font-size: var(--text-sm); font-variant-numeric: tabular-nums }
+      th { text-align: left; white-space: nowrap; font-weight: 500; color: var(--color-muted); padding: var(--space-sm) var(--space-sm) var(--space-sm) 0 }
+      td { border-top: var(--rule-hair) solid var(--color-rule); padding: var(--space-sm) var(--space-sm) var(--space-sm) 0; vertical-align: middle; color: var(--color-ink-2) }
+      td:nth-child(2) { font-family: var(--font-outlier); font-variant-numeric: tabular-nums slashed-zero; white-space: nowrap }
+      td a.title-link { font-size: var(--text-md); font-weight: 500; color: var(--color-ink); text-decoration: none }
+      td a.title-link:hover { text-decoration: underline; text-decoration-color: var(--color-accent) }
+      td:last-child { text-align: right; white-space: nowrap }
+      tbody tr:hover td { background: color-mix(in oklab, var(--color-paper-2), var(--color-ink) 3%) }
+
+      /* session reader */
+      .reader-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 20rem); gap: var(--space-lg); align-items: start }
+      .note { white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; margin: 0 }
+      .markdown { white-space: normal; line-height: 1.75; max-width: 72ch; color: var(--color-ink-2) }
+      .markdown h1, .markdown h2, .markdown h3, .markdown h4 { margin: 1.4em 0 .5em; line-height: 1.3; color: var(--color-ink) }
+      .markdown h1 { font-size: var(--text-2xl) } .markdown h2 { font-size: var(--text-xl) } .markdown h3 { font-size: var(--text-lg) }
+      .markdown p, .markdown ul, .markdown ol, .markdown blockquote { margin: .75em 0 }
+      .markdown ul, .markdown ol { padding-left: 1.5em }
+      .markdown blockquote { border-left: var(--rule-hair) solid var(--color-rule-2); padding-left: var(--space-md); color: var(--color-muted) }
+      .markdown pre { overflow: auto; padding: var(--space-md); background: var(--color-paper-3); border: var(--rule-hair) solid var(--color-rule); border-radius: var(--radius-pill) }
+      .markdown code { font-family: var(--font-outlier); font-size: .9em }
+      .markdown table { display: block; overflow: auto }
+      .markdown th, .markdown td { border: var(--rule-hair) solid var(--color-rule); padding: var(--space-xs) var(--space-sm); text-align: left; font-size: var(--text-md); font-family: inherit; white-space: normal }
+      .markdown td:last-child { text-align: left }
+      .markdown a { color: var(--color-accent) }
+      .markdown .katex-display { overflow-x: auto; overflow-y: hidden; padding: var(--space-xs) 0 }
+      .disclosure { border-top: var(--rule-hair) solid var(--color-rule); padding: var(--space-xs) 0 }
+      .disclosure summary { cursor: pointer; color: var(--color-muted); font-weight: 500; min-height: 36px; padding: var(--space-xs) 0 }
+      .disclosure summary:hover { color: var(--color-ink) }
+      /* the note as a printed page: the browser's print dialog saves it as a PDF. Paper colours for ink on white. */
+      .print-sheet { display: none }
+      @media print {
+        @page { size: A4; margin: 18mm 16mm }
+        html, body { background: var(--color-print-paper) !important; overflow: visible !important }
+        body[data-print=note] > :not(.print-sheet) { display: none !important }
+        body[data-print=note] .print-sheet { display: block }
+        .print-sheet {
+          --color-ink: var(--color-print-ink); --color-ink-2: var(--color-print-ink); --color-muted: var(--color-print-muted);
+          --color-rule: var(--color-print-rule); --color-rule-2: var(--color-print-rule); --color-paper-3: var(--color-print-wash);
+          --color-accent: var(--color-print-ink);
+          color: var(--color-print-ink); background: var(--color-print-paper); font-size: 11pt
+        }
+        .print-sheet h1.print-title { font-size: 20pt; line-height: 1.25; margin: 0 0 4pt; color: var(--color-print-ink) }
+        .print-sheet .print-meta { margin: 0 0 14pt; padding-bottom: 8pt; border-bottom: var(--rule-hair) solid var(--color-print-rule); color: var(--color-print-muted); font-size: 9pt }
+        .print-sheet .markdown { max-width: none; line-height: 1.6 }
+        .print-sheet .markdown h1, .print-sheet .markdown h2, .print-sheet .markdown h3 { break-after: avoid }
+        .print-sheet .markdown li, .print-sheet .markdown .katex-display, .print-sheet .markdown pre, .print-sheet .markdown tr { break-inside: avoid }
+        .print-sheet .markdown .katex-display { overflow: visible }
+        .print-sheet .markdown table { display: table; overflow: visible; border-collapse: collapse }
+      }
+      .disclosure .note { max-height: 360px; overflow: auto; color: var(--color-muted); font-size: var(--text-sm) }
+      .file-list { display: grid; max-height: 280px; overflow: auto; font-size: var(--text-sm) }
+      .file-list div { display: flex; justify-content: space-between; gap: var(--space-md); border-top: var(--rule-hair) solid var(--color-rule); padding: var(--space-xs) 0; font-family: var(--font-outlier); font-variant-numeric: tabular-nums slashed-zero }
+      .file-list a { text-decoration: none }
+      .file-list a[aria-current="true"] { color: var(--color-cool); text-decoration: underline; text-decoration-color: var(--color-cool) }
+      .preview { margin: 0 0 var(--space-sm); display: grid; gap: var(--space-xs) }
+      .preview figcaption { font-family: var(--font-outlier); font-variant-numeric: tabular-nums slashed-zero }
+      .file-list a:hover { text-decoration: underline; text-decoration-color: var(--color-accent) }
+      .file-list a:last-child { color: var(--color-muted); font-family: var(--font-body) }
+      .side { display: grid }
+      audio { width: 100%; color-scheme: dark }
+
+      @media (max-width: 60rem) {
+        :root { --gutter: 20px; --text-reading: 2.4rem }
+        main { padding-top: var(--space-lg) }
+        .split { grid-template-columns: minmax(0, 1fr) }
+        .half { padding: var(--space-lg); gap: var(--space-md); min-height: 0 }
+        .half h1 { font-size: var(--text-2xl) }
+        .figures { grid-template-columns: repeat(2, minmax(0, 1fr)) }
+        .live-grid, .reader-grid { grid-template-columns: minmax(0, 1fr) }
+      }
+      @media (max-width: 40rem) {
+        :root { --gutter: 16px }
+        .panel { padding: var(--space-md) }
+        .table-wrap { padding: var(--space-2xs) var(--space-md) }
+        .field { grid-template-columns: minmax(0, 1fr) }
+        .field > label { padding-top: 0 }
+        .start-bar .btn { flex: 1 }
+        td:nth-child(3), th:nth-child(3) { display: none }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        *, *::before, *::after { animation: none !important; transition: none !important }
+      }
+    </style>
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="bar">
+        <a class="wordmark" href="#/">강의 기록</a>
+        <nav aria-label="주 메뉴"><a href="#/records" id="navRecords">기록 보기</a></nav>
+        <span id="connection" role="status"></span>
+      </div>
+    </header>
+
+    <main>
+      <noscript><p class="error">이 화면은 JavaScript가 필요합니다. 브라우저 설정에서 켜 주세요.</p></noscript>
+
+      <!-- landing -->
+      <section class="view split seams" data-view="home" aria-label="시작">
+        <a class="half" href="#/record" id="homeRecord">
+          <div>
+            <h1>강의 녹화</h1>
+            <p class="lead">카메라와 마이크로 강의를 기록합니다. 기기 버튼으로도 시작하고 멈출 수 있습니다.</p>
+          </div>
+          <div class="reading">
+            <span class="reading-label" id="homeRecordState">확인 중</span>
+            <span class="reading-value" id="homeClock" data-idle="true">00:00:00</span>
+          </div>
+          <div class="slot" aria-hidden="true"><div class="slot-fill" id="homeLevel"></div></div>
+          <span class="btn" id="homeRecordAction">녹화 준비</span>
+        </a>
+        <a class="half" href="#/video" id="homeVideo">
+          <div>
+            <h1>영상으로 테스트</h1>
+            <p class="lead">녹화해 둔 강의 영상을 올려 같은 방식으로 노트를 만듭니다.</p>
+          </div>
+          <div class="reading">
+            <span class="reading-label" id="homeVideoState">영상 최대 크기</span>
+            <span class="reading-value" id="homeReading" data-idle="true">1 GB</span>
+          </div>
+          <div class="slot" aria-hidden="true"><div class="slot-fill" id="homeJob"></div></div>
+          <span class="btn" id="homeVideoAction">영상 선택</span>
+        </a>
+      </section>
+
+      <!-- recording: setup -->
+      <section class="view" data-view="record-setup" aria-labelledby="recordSetupTitle">
+        <div class="head">
+          <a class="back" href="#/">처음으로</a>
+          <h1 id="recordSetupTitle">녹화 준비</h1>
+          <p class="muted" id="recordSetupNote">기기 버튼을 누르면 이 설정으로 녹화를 시작합니다.</p>
+        </div>
+        <div class="panel">
+          <dl class="devices" id="recordDevices"></dl>
+        </div>
+        <div class="panel" id="recordFormSlot"></div>
+      </section>
+
+      <!-- recording: live -->
+      <section class="view" data-view="record-live" aria-labelledby="liveTitle">
+        <div class="head">
+          <a class="back" href="#/">처음으로</a>
+          <h1 id="liveTitle">녹화 중</h1>
+        </div>
+        <div class="panel meter">
+          <div class="meter-top">
+            <div class="reading"><span class="reading-label" data-live="true">녹화 시간</span><span class="big" id="liveElapsed" role="timer">00:00:00</span></div>
+            <button class="btn danger" id="stopButton" type="button">녹화 종료</button>
+          </div>
+          <div class="meter-top small"><span>마이크 음량</span><span class="measured" id="liveLevelText">0%</span></div>
+          <div class="slot tall" aria-hidden="true"><div class="slot-fill" id="liveLevel"></div></div>
+          <p class="error" id="liveError" role="alert"></p>
+          <div class="row-actions" id="captureResume" hidden>
+            <p class="small">다른 탭에서 녹화하던 강의입니다.</p>
+            <button class="btn primary" id="captureResumeButton" type="button">이 탭에서 이어서 녹화</button>
+          </div>
+        </div>
+        <div class="figures seams">
+          <div class="figure"><strong id="figPhotos">0</strong><span>판서 사진</span></div>
+          <div class="figure"><strong id="figAudio">0</strong><span>녹음 (10초 단위)</span></div>
+          <div class="figure"><strong id="figStt">0</strong><span>받아쓴 녹음</span></div>
+          <div class="figure"><strong id="figLive">0</strong><span>중간 요약</span></div>
+        </div>
+        <div class="live-grid">
+          <div class="panel head">
+            <h2>최근 사진</h2>
+            <div id="liveSnapshot"><div class="snapshot-empty">아직 사진이 없습니다.</div></div>
+          </div>
+          <div class="panel head">
+            <h2>장치</h2>
+            <dl class="devices" id="liveDevices"></dl>
+            <h2>실시간 받아쓰기</h2>
+            <p class="small" id="liveAiDetail"></p>
+            <p class="text-tail" id="liveTranscript">아직 받아쓴 내용이 없습니다.</p>
+            <h2>최근 중간 요약</h2>
+            <p class="text-tail" id="liveSummary">2분마다 요약합니다.</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- recording: finished -->
+      <section class="view" data-view="record-done" aria-labelledby="doneTitle">
+        <div class="head">
+          <a class="back" href="#/">처음으로</a>
+          <h1 id="doneTitle">녹화를 마쳤습니다</h1>
+          <p class="muted" id="doneDetail"></p>
+        </div>
+        <div class="panel head">
+          <p>판서 사진과 받아쓴 내용으로 강의 노트를 만듭니다.</p>
+          <div class="row-actions">
+            <button class="btn primary" id="doneSummarize" type="button">강의 노트 만들기</button>
+            <a class="btn quiet" id="doneFiles" href="#/records">사진과 녹음 보기</a>
+          </div>
+          <p class="error" id="doneError" role="alert"></p>
+        </div>
+      </section>
+
+      <!-- video: pick -->
+      <section class="view" data-view="video-pick" aria-labelledby="pickTitle">
+        <div class="head">
+          <a class="back" href="#/">처음으로</a>
+          <h1 id="pickTitle">영상 선택</h1>
+          <p class="muted">설정을 고르는 동안 영상이 올라갑니다.</p>
+        </div>
+        <label class="drop" id="dropZone" for="videoFile">
+          <strong>영상 파일 고르기</strong>
+          <span class="muted">MP4, MOV, MKV, WebM 파일, 최대 1GB</span>
+          <input id="videoFile" type="file" accept="video/*,.mp4,.mov,.mkv,.webm,.avi">
+        </label>
+        <div class="panel picked" id="pickedPanel" hidden>
+          <div>
+            <p class="picked-name" id="pickedName"></p>
+            <p class="small measured" id="pickedSize"></p>
+          </div>
+          <button class="btn primary" id="pickNext" type="button">다음</button>
+        </div>
+        <p class="error" id="pickError" role="alert"></p>
+      </section>
+
+      <!-- video: upload + settings -->
+      <section class="view" data-view="video-settings" aria-labelledby="videoSetTitle">
+        <div class="head">
+          <a class="back" href="#/video" id="videoBack">다른 영상 고르기</a>
+          <h1 id="videoSetTitle">분석 설정</h1>
+        </div>
+        <div class="panel meter">
+          <div class="meter-top">
+            <span id="uploadName" class="muted"></span>
+            <span class="measured small" id="uploadText">업로드 준비 중</span>
+          </div>
+          <div class="slot" aria-hidden="true"><div class="slot-fill" id="uploadFill"></div></div>
+          <p class="error" id="uploadError" role="alert"></p>
+        </div>
+        <div class="panel" id="videoFormSlot"></div>
+      </section>
+
+      <!-- job progress (video and recordings) -->
+      <section class="view" data-view="job" aria-labelledby="jobTitle">
+        <div class="head">
+          <a class="back" href="#/">처음으로</a>
+          <h1 id="jobTitle">강의 노트 만드는 중</h1>
+        </div>
+        <div class="panel meter">
+          <div class="meter-top">
+            <div class="reading"><span class="reading-label">전체 진행률</span><span class="big" id="jobPercent" role="status">0%</span></div>
+            <span class="small measured" id="jobElapsed"></span>
+          </div>
+          <div class="slot tall" role="progressbar" aria-label="전체 진행률" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="jobBar"><div class="slot-fill" id="jobFill"></div></div>
+          <ol class="stages seams" id="jobStages" aria-label="진행 단계"></ol>
+          <p class="muted" id="jobDetail"></p>
+          <p class="error" id="jobError" role="alert"></p>
+          <div class="row-actions">
+            <a class="btn primary" id="jobOpen" href="#/records" hidden>강의 노트 보기</a>
+            <button class="btn" id="jobRetry" type="button" hidden>다시 시도</button>
+            <button class="btn quiet danger" id="jobCancel" type="button" hidden>작업 중단</button>
+          </div>
+        </div>
+        <div class="panel head" id="streamPanel" hidden>
+          <div class="stream-head">
+            <h2 id="streamTitle">작업 내용</h2>
+            <span class="chip" id="streamLabel"></span>
+            <button class="btn small-btn" id="streamFollow" type="button" hidden>진행 중인 단계로</button>
+          </div>
+          <pre class="stream" id="streamText" aria-live="off"></pre>
+          <div class="dedup" id="dedupView" hidden>
+            <p class="small" id="dedupSummary"></p>
+            <p class="small muted">빨간색은 앞 사진과 달라진 곳이고, 회색은 사람으로 보고 비교하지 않은 곳입니다.</p>
+            <ol class="dedup-grid" id="dedupGrid"></ol>
+          </div>
+        </div>
+      </section>
+
+      <!-- records -->
+      <section class="view" data-view="records" aria-labelledby="recordsTitle">
+        <div class="head">
+          <h1 id="recordsTitle">기록</h1>
+          <p class="muted">녹화한 강의와 올린 영상</p>
+        </div>
+        <div class="panel table-wrap">
+          <table>
+            <thead><tr><th>강의</th><th>시작</th><th>녹화</th><th>강의 노트</th><th><span class="visually-hidden">작업</span></th></tr></thead>
+            <tbody id="recordRows"><tr><td colspan="5" class="muted">기록을 불러오는 중입니다.</td></tr></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- one session -->
+      <section class="view" data-view="session" aria-labelledby="sessionTitle">
+        <div class="head">
+          <a class="back" href="#/records">기록 목록</a>
+          <h1 id="sessionTitle">수업</h1>
+          <p class="muted" id="sessionMeta"></p>
+        </div>
+        <div class="reader-grid">
+          <div class="panel head">
+            <div class="stream-head">
+              <h2>강의 노트</h2>
+              <div class="row-actions">
+                <a class="btn small-btn" id="sessionJob" href="#/" hidden>진행 상황 보기</a>
+                <button class="btn small-btn" id="sessionPdf" type="button" hidden>PDF로 저장</button>
+                <button class="btn small-btn primary" id="sessionSummarize" type="button" hidden>강의 노트 만들기</button>
+              </div>
+            </div>
+            <p class="small" id="sessionState"></p>
+            <p class="error" id="sessionError" role="alert"></p>
+            <article id="summaryText" class="note markdown" aria-label="강의 노트"></article>
+            <details class="disclosure" id="recordDedup" hidden><summary>사진 정리 과정</summary>
+              <div class="dedup">
+                <p class="small" id="recordDedupSummary"></p>
+                <p class="small muted">빨간색은 앞 사진과 달라진 곳이고, 회색은 사람으로 보고 비교하지 않은 곳입니다.</p>
+                <ol class="dedup-grid" id="recordDedupGrid"></ol>
+              </div>
+            </details>
+            <details class="disclosure"><summary>사진별 판서 분석</summary><pre id="visionText" class="note"></pre></details>
+            <details class="disclosure"><summary>중간 요약</summary><pre id="liveSummaryText" class="note"></pre></details>
+            <details class="disclosure"><summary>음성 인식 원문</summary><pre id="transcriptText" class="note"></pre></details>
+          </div>
+          <div class="panel side">
+            <h2>사진</h2>
+            <p class="small" id="dedupStatus"></p>
+            <figure class="preview" id="previewFigure" hidden>
+              <figcaption class="small" id="previewName"></figcaption>
+            </figure>
+            <div class="file-list" id="photos"></div>
+            <h2>녹음</h2>
+            <audio id="player" controls preload="none"></audio>
+            <div class="file-list" id="audioFiles"></div>
+            <button class="btn quiet danger small-btn" id="sessionDelete" type="button">이 기록 삭제</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- shared settings form, moved into whichever setup screen is open -->
+      <form class="form" id="settingsForm" novalidate hidden>
+        <div class="field" id="titleRow">
+          <label for="f_title">강의 이름</label>
+          <div class="field-body"><input id="f_title" maxlength="100" placeholder="예: 자료구조" autocomplete="off"></div>
+        </div>
+        <div class="field">
+          <label for="f_interval" id="intervalLabel">사진 간격</label>
+          <div class="field-body">
+            <div class="inline"><input id="f_interval" type="number" min="5" max="300" step="1" required inputmode="numeric"><span class="muted">초</span></div>
+            <p class="small" id="intervalHint"></p>
+          </div>
+        </div>
+        <div class="field">
+          <label for="f_whisper">받아쓰기 모델</label>
+          <div class="field-body">
+            <select id="f_whisper"><option value="base">Whisper Base (기본)</option><option value="tiny">Whisper Tiny (빠름, 정확도 낮음)</option></select>
+            <p class="model-state" id="st_whisper"></p>
+          </div>
+        </div>
+        <div class="field">
+          <label for="f_vision">판서 분석</label>
+          <div class="field-body">
+            <select id="f_vision"><option value="vlm">AI 모델로 읽기</option><option value="ocr">글자만 인식 (OCR)</option><option value="api">외부 서버</option></select>
+            <select id="f_vlmModel" aria-label="판서 분석 모델"></select>
+            <p class="model-state" id="st_vision"></p>
+          </div>
+        </div>
+        <div class="field">
+          <label for="f_llm">노트 작성 모델</label>
+          <div class="field-body">
+            <select id="f_llm"><option value="local">이 기기에서</option><option value="api">외부 서버</option></select>
+            <select id="f_llmModel" aria-label="노트 작성 모델"></select>
+            <p class="model-state" id="st_llm"></p>
+          </div>
+        </div>
+        <div class="field" id="apiRow">
+          <label for="f_apiUrl">외부 서버</label>
+          <div class="field-body">
+            <input id="f_apiUrl" type="url" placeholder="https://api.llama.com/compat/v1" aria-label="API 주소">
+            <input id="f_apiModel" placeholder="노트 작성 모델명" aria-label="노트 작성 모델명">
+            <input id="f_visionApiModel" placeholder="판서 분석 모델명" aria-label="판서 분석 모델명">
+            <input id="f_apiKey" type="password" autocomplete="new-password" spellcheck="false" placeholder="API 키 (바꿀 때만)" aria-label="API 키">
+            <p class="small" id="apiKeyState"></p>
+            <label class="check"><input id="f_clearKey" type="checkbox"> 저장된 키 삭제</label>
+          </div>
+        </div>
+        <div class="recommend" id="recommendBox" hidden>
+          <div class="stream-head">
+            <p class="recommend-title" id="recommendTitle"></p>
+            <button class="btn small-btn" id="recommendApply" type="button">추천값 적용</button>
+          </div>
+          <dl class="devices" id="recommendList"></dl>
+          <p class="small" id="recommendNote"></p>
+        </div>
+        <details class="advanced" id="advanced">
+          <summary>출력 길이 설정</summary>
+          <div class="gen-grid" id="genGrid"></div>
+          <p class="small">값을 늘리면 글이 길어지는 대신 시간과 API 요금이 늘어납니다. 항목 수는 이 기기의 모델에만 적용됩니다.</p>
+        </details>
+        <p class="small" id="busyNote"></p>
+        <ul class="blockers" id="blockers" hidden></ul>
+        <div class="start-bar">
+          <p class="small" id="startNote"></p>
+          <button class="btn primary" id="startButton" type="submit">시작</button>
+        </div>
+        <p class="error" id="formError" role="alert"></p>
+      </form>
+    </main>
+
+    <script src="/assets/markdown-it.min.js"></script>
+    <script src="/assets/purify.min.js"></script>
+    <script src="/assets/katex.min.js"></script>
+    <script src="/assets/markdown-it-texmath.js"></script>
+    <script>
+      'use strict';
+      const $ = id => document.getElementById(id);
+      const RUNNING = ['대기 중', '영상 처리 중', '사진 정리 중', '음성 인식 중', '판서 분석 중', '요약 중'];
+      const GEN = [
+        ['final_tokens', '최종 노트 길이(토큰)', 32, 2048], ['segment_tokens', '부분 노트 길이(토큰)', 32, 1024],
+        ['live_tokens', '중간 요약 길이(토큰)', 32, 1024], ['vision_tokens', '판서 분석 길이(토큰)', 32, 1024],
+        ['final_items', '최종 노트 항목 수', 1, 30], ['summary_items', '부분 노트 항목 수', 1, 30], ['live_items', '중간 요약 항목 수', 1, 30], ['vision_lines', '판서 분석 줄 수', 1, 30]
+      ];
+      let status = null, job = null, upload = null, pendingStart = false, formMode = null, formFilled = false;
+      let rowsKey = '', filesKey = '', liveFilesAt = 0, liveFiles = null, viewing = null, sessionAt = 0, sessionSid = null;
+
+      // ---------- small helpers
+      const api = {
+        async get(url) { const r = await fetch(url, {cache: 'no-store'}); if (!r.ok) throw Error('서버 응답 오류'); return r.json(); },
+        async post(url, data) {
+          const r = await fetch(url, {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(data || {})});
+          const v = await r.json().catch(() => ({}));
+          if (!r.ok) throw Error(v.error || '요청을 처리하지 못했습니다.');
+          return v;
+        }
+      };
+      const pad = n => String(n).padStart(2, '0');
+      const clock = seconds => { seconds = Math.max(0, Math.floor(seconds)); return `${pad(Math.floor(seconds / 3600))}:${pad(Math.floor(seconds / 60) % 60)}:${pad(seconds % 60)}`; };
+      const mb = bytes => (bytes / 1e6).toFixed(0) + ' MB';
+      const size = bytes => bytes >= 1e9 ? (bytes / 1e9).toFixed(2) + ' GB' : mb(bytes);
+      const since = iso => (Date.now() - Date.parse(iso)) / 1000;
+      const dateText = iso => typeof iso === 'string' ? iso.replace('T', ' ').slice(0, 16) : '';
+      const setFill = (el, fraction) => { el.style.transform = `scaleX(${Math.max(0, Math.min(1, fraction))})`; };
+      const sessionById = id => (status && status.sessions.find(s => s.id === id)) || null;
+      const levelOf = text => { const m = /음량 (\d+)%/.exec(text || ''); return m ? Number(m[1]) : 0; };
+      const go = hash => { if (location.hash !== hash) location.hash = hash; else render(); };
+      function route() { return location.hash.replace(/^#\/?/, '').split('/').filter(Boolean).map(decodeURIComponent); }
+      function show(name) {
+        document.querySelectorAll('[data-view]').forEach(v => { v.hidden = v.dataset.view !== name; });
+        $('navRecords').toggleAttribute('aria-current', name === 'records' || name === 'session');
+        if (name === 'records' || name === 'session') $('navRecords').setAttribute('aria-current', 'page');
+        if (viewing !== name) { viewing = name; window.scrollTo(0, 0); }
+      }
+
+      // ---------- note rendering (markdown, KaTeX, sanitised)
+      const markdown = (window.markdownit && window.DOMPurify) ? window.markdownit({html: false, linkify: false, breaks: true}) : null;
+      let mathExpressions = [];
+      if (markdown && window.texmath && window.katex) {
+        const delimiters = ['dollars', 'brackets'];
+        markdown.use(window.texmath, {engine: window.katex, delimiters});
+        // Some models put spaces just inside the dollar delimiters; accept only clearly mathematical content.
+        markdown.inline.ruler.before('escape', 'spaced_math', (state, silent) => {
+          const pos = state.pos;
+          if (state.src[pos] !== '$' || state.src[pos + 1] === '$') return false;
+          const match = /^\$([^$\n]+)\$/.exec(state.src.slice(pos));
+          if (!match || (!/^\s/.test(match[1]) && !/\s$/.test(match[1]))) return false;
+          const expression = match[1].trim();
+          const previous = state.src[pos - 1] || '', next = state.src[pos + match[0].length] || '';
+          if (/\d/.test(previous) || /\d/.test(next) || !expression ||
+              !(/[=+\-*/^_{}\\<>∑∫]/.test(expression) || /^[a-zA-Z]$/.test(expression) || /^\d+(?:\.\d+)?$/.test(expression))) return false;
+          if (!silent) { const token = state.push('math_inline', 'math', 0); token.content = expression; token.markup = '$'; }
+          state.pos += match[0].length;
+          return true;
+        });
+        const rules = window.texmath.mergeDelimiters(delimiters);
+        for (const rule of rules.inline) markdown.renderer.rules[rule.name] = (tokens, index) => `<span data-math-index="${mathExpressions.push({source: tokens[index].content, display: !!rule.displayMode}) - 1}"></span>`;
+        for (const rule of rules.block) markdown.renderer.rules[rule.name] = (tokens, index) => `<div data-math-index="${mathExpressions.push({source: tokens[index].content, display: true}) - 1}"></div>`;
+      }
+      function renderNote(el, text) {
+        if (!markdown) { el.textContent = text; return; }
+        mathExpressions = [];
+        el.innerHTML = DOMPurify.sanitize(markdown.render(text), {FORBID_TAGS: ['img', 'iframe', 'object', 'embed', 'style'], FORBID_ATTR: ['style']});
+        el.querySelectorAll('[data-math-index]').forEach(node => {
+          const formula = mathExpressions[Number(node.dataset.mathIndex)];
+          if (!formula) return;
+          try { katex.render(formula.source, node, {displayMode: formula.display, throwOnError: false, trust: false, maxSize: 10, maxExpand: 500}); }
+          catch (_) { node.textContent = formula.source; }
+          node.removeAttribute('data-math-index');
+        });
+        el.querySelectorAll('a').forEach(a => { a.target = '_blank'; a.rel = 'noopener noreferrer'; });
+      }
+
+      // ---------- settings form
+      $('genGrid').append(...GEN.map(([id, label, min, max]) => {
+        const box = document.createElement('div');
+        const l = document.createElement('label'); l.htmlFor = 'gen_' + id; l.textContent = label;
+        const input = document.createElement('input'); Object.assign(input, {id: 'gen_' + id, type: 'number', min, max, step: 1, required: true});
+        box.append(l, input);
+        return box;
+      }));
+      function mountForm(mode, slotId) {
+        const slot = $(slotId);
+        if ($('settingsForm').parentElement !== slot) slot.append($('settingsForm'));
+        $('settingsForm').hidden = false;
+        if (formMode !== mode) { formMode = mode; formFilled = false; $('formError').textContent = ''; }
+        $('titleRow').hidden = mode !== 'record';
+        $('intervalLabel').textContent = mode === 'record' ? '사진 촬영 간격' : '사진 추출 간격';
+        $('intervalHint').textContent = mode === 'record' ? '카메라가 이 간격마다 칠판을 찍습니다. 겹치는 사진은 자동으로 뺍니다.' : '영상에서 이 간격마다 한 장씩 꺼내 판서를 분석합니다.';
+        if (!formFilled && status) fillForm();
+        updateFormState();
+        updateRecommend();
+      }
+      function fillForm() {
+        const s = status.settings;
+        $('f_interval').value = s.photo_interval;
+        $('f_whisper').value = s.whisper;
+        $('f_vision').value = s.vision_mode;
+        $('f_llm').value = s.llm_backend;
+        fillModels($('f_llmModel'), status.llm_models, s.llm_model);
+        fillModels($('f_vlmModel'), status.vlm_models, s.vlm_model);
+        $('f_apiUrl').value = s.llama_api_url;
+        $('f_apiModel').value = s.llama_api_model;
+        $('f_visionApiModel').value = s.vision_api_model;
+        GEN.forEach(([id]) => { $('gen_' + id).value = s.generation[id]; });
+        formFilled = true;
+        updateRecommend();
+      }
+      // local model choice: picking one saves the settings at once, so its download starts while the form is open
+      function fillModels(select, models, chosen) {
+        select.replaceChildren(...(models || []).map(m => new Option(m.label.endsWith(')') ? `${m.label.slice(0, -1)}, ${mb(m.size)})` : `${m.label} (${mb(m.size)})`, m.id)));
+        select.value = chosen;
+      }
+      ['f_llmModel', 'f_vlmModel'].forEach(id => $(id).addEventListener('change', async () => {
+        $('formError').textContent = '';
+        try { await saveSettings(); } catch (e) {
+          $('formError').textContent = e.message;
+          fillModels($('f_llmModel'), status.llm_models, status.settings.llm_model);
+          fillModels($('f_vlmModel'), status.vlm_models, status.settings.vlm_model);
+        }
+        updateFormState();
+      }));
+      function modelText(m) {
+        if (!m) return ['', false];
+        if (m.status === '다운로드 중') return [`다운로드 중 ${mb(m.downloaded)}${m.total ? ' / ' + mb(m.total) : ''}`, false];
+        if ((m.status === '확인 중' || m.status === '파일 확인 중') && m.total) return [`파일 검사 중 ${Math.min(99, Math.floor(m.downloaded * 100 / m.total))}%`, false];
+        if (m.status === '오류') return ['다운로드 오류: ' + (m.error || ''), true];
+        return [m.status, false];
+      }
+      function stateLine(el, text, bad, retryUrl) {
+        el.replaceChildren(document.createTextNode(text));
+        el.dataset.bad = !!bad;
+        if (retryUrl) {
+          const b = document.createElement('button');
+          b.type = 'button'; b.className = 'btn small-btn'; b.textContent = '다시 받기';
+          b.onclick = async () => { try { await api.post(retryUrl); await refreshStatus(); } catch (e) { $('formError').textContent = e.message; } };
+          el.append(b);
+        }
+      }
+      function updateFormState() {
+        if (!status) return;
+        const useApi = $('f_llm').value === 'api' || $('f_vision').value === 'api';
+        $('apiRow').hidden = !useApi;
+        $('apiKeyState').textContent = status.llama_api_key_configured ? 'API 키가 저장되어 있습니다.' : status.llama_api_key_needed === false ? '같은 네트워크의 서버라 키가 없어도 됩니다.' : '서비스에서 받은 API 키를 입력하세요.';
+        if (status.custom_whisper_model) stateLine($('st_whisper'), 'WHISPER_MODEL 환경 변수의 모델을 씁니다.', false);
+        else { const [t, bad] = modelText(status.whisper_model); stateLine($('st_whisper'), t, bad, bad && '/api/whisper-model/retry'); }
+        $('f_whisper').disabled = status.custom_whisper_model;
+        const vision = $('f_vision').value;
+        $('f_vlmModel').hidden = vision !== 'vlm';
+        $('f_llmModel').hidden = $('f_llm').value !== 'local';
+        if (vision === 'vlm') {
+          const [a, badA] = modelText(status.vision_model), [b, badB] = modelText(status.vision_projector);
+          const text = a === '준비됨' && b === '준비됨' ? '준비됨' : `모델 ${a}, 이미지 인코더 ${b}`;
+          stateLine($('st_vision'), text, badA || badB, badA ? '/api/vision-model/retry' : (badB && '/api/vision-projector/retry'));
+        } else if (vision === 'ocr') {
+          stateLine($('st_vision'), status.settings.vision_mode === 'ocr' ? status.ocr.detail : 'Tesseract가 필요합니다. 시작할 때 확인합니다.', status.settings.vision_mode === 'ocr' && !status.ocr.ready);
+        } else stateLine($('st_vision'), '사진을 외부 서버로 보냅니다.', false);
+        if ($('f_llm').value === 'local') { const [t, bad] = modelText(status.model); stateLine($('st_llm'), t, bad, bad && '/api/model/retry'); }
+        else { const keyOk = status.llama_api_key_configured || status.llama_api_key_needed === false; stateLine($('st_llm'), keyOk ? '받아쓴 내용과 판서 분석 결과를 외부 서버로 보냅니다.' : 'API 키가 필요합니다.', !keyOk && !$('f_apiKey').value); }
+        const busy = !!(job && job.summary_running);
+        $('busyNote').textContent = job && job.summary_running ? '다른 강의 노트를 만드는 중이라 끝난 뒤에 시작할 수 있습니다.' : '';
+        const blockers = formMode === 'video' ? status.video_blockers.filter(b => !b.includes('API 키') || !$('f_apiKey').value) : [];
+        $('blockers').hidden = !blockers.length;
+        $('blockers').replaceChildren(...blockers.map(text => { const li = document.createElement('li'); li.textContent = text; return li; }));
+        if (formMode === 'record') {
+          $('startButton').textContent = '녹화 시작';
+          $('startNote').textContent = browserCapture() ? '시작하면 브라우저가 카메라와 마이크 권한을 묻습니다.' : status.mock ? '테스트 모드라 실제 사진과 녹음은 만들지 않습니다.' : '버튼 LED가 켜지면 녹화 중입니다.';
+          $('startButton').disabled = busy || !!(job && job.active);
+        } else {
+          $('startButton').textContent = pendingStart ? '업로드가 끝나면 시작합니다' : '분석 시작';
+          $('startNote').textContent = upload && !upload.done ? '업로드 중에도 시작을 눌러 둘 수 있습니다.' : '';
+          $('startButton').disabled = busy || pendingStart || !upload || !!upload.error;
+        }
+      }
+      ['f_vision', 'f_llm', 'f_apiKey'].forEach(id => $(id).addEventListener('input', updateFormState));
+      async function saveSettings() {
+        for (const el of $('settingsForm').querySelectorAll('input[type=number]')) {
+          if (!el.checkValidity() || el.value === '') { el.closest('details') && (el.closest('details').open = true); el.reportValidity(); throw Error('입력한 값을 확인하세요.'); }
+        }
+        const body = {
+          whisper: $('f_whisper').value, vision_mode: $('f_vision').value, llm_backend: $('f_llm').value,
+          llm_model: $('f_llmModel').value || undefined, vlm_model: $('f_vlmModel').value || undefined,
+          llama_api_url: $('f_apiUrl').value, llama_api_model: $('f_apiModel').value, vision_api_model: $('f_visionApiModel').value,
+          photo_interval: Number($('f_interval').value),
+          generation: Object.fromEntries(GEN.map(([id]) => [id, Number($('gen_' + id).value)]))
+        };
+        if ($('f_apiKey').value) body.llama_api_key = $('f_apiKey').value;
+        if ($('f_clearKey').checked) body.clear_api_key = true;
+        status = await api.post('/api/settings', body);
+        $('f_apiKey').value = '';
+        $('f_clearKey').checked = false;
+      }
+      $('settingsForm').addEventListener('submit', async event => {
+        event.preventDefault();
+        $('formError').textContent = '';
+        const button = $('startButton');
+        button.disabled = true;
+        try {
+          await saveSettings();
+          if (formMode === 'record' && browserCapture()) {
+            // ask for the camera first: a refused permission leaves no empty recording behind
+            const stream = await openMedia();
+            let started;
+            try { started = await api.post('/api/start', {title: $('f_title').value, source: 'browser'}); }
+            catch (e) { stream.getTracks().forEach(t => t.stop()); throw e; }
+            await refreshJob();
+            if (job && job.active) beginCapture(job.active.id, stream);
+            else stream.getTracks().forEach(t => t.stop());
+            go('#/record');
+          } else if (formMode === 'record') {
+            await api.post('/api/start', {title: $('f_title').value});
+            await refreshJob();
+            go('#/record');
+          } else {
+            pendingStart = true;
+            if (upload && upload.done) await startVideo();
+          }
+        } catch (e) {
+          pendingStart = false;
+          $('formError').textContent = e.message;
+        } finally {
+          updateFormState();
+        }
+      });
+
+      // ---------- video upload
+      // the browser reads the length from the file itself; MKV and AVI it cannot play, so the server measures those
+      let pickedDuration = null;
+      function readDuration(file) {
+        pickedDuration = null;
+        const video = document.createElement('video');
+        const url = URL.createObjectURL(file);
+        video.preload = 'metadata';
+        video.onloadedmetadata = () => {
+          if (Number.isFinite(video.duration) && video.duration > 0) {
+            pickedDuration = video.duration;
+            if (upload && upload.file === file && !upload.duration) { upload.duration = pickedDuration; updateRecommend(); }
+          }
+          URL.revokeObjectURL(url);
+        };
+        video.onerror = () => URL.revokeObjectURL(url);
+        video.src = url;
+      }
+
+      // Recommended output limits for a video of this length. Measured on the Qwen tokenizer: a note item
+      // (a bold title, one explaining line, some LaTeX) is 90 to 100 characters at about 1.55 a token, so
+      // 55 to 65 tokens; 80 a item leaves room for a longer one. Speech is taken as about 350 characters a
+      // minute, and about half the extracted frames are expected to survive the duplicate check.
+      function recommend(seconds, interval, lines) {
+        const minutes = seconds / 60;
+        const clamp = (n, lo, hi) => Math.max(lo, Math.min(hi, n));
+        const tens = n => Math.ceil(n / 10) * 10;
+        const photos = Math.max(1, Math.ceil(seconds / interval));
+        const chars = minutes * 350 + Math.ceil(photos * 0.5) * lines * 45;
+        const segments = Math.max(1, Math.ceil(chars / 1600));
+        const finalItems = clamp(Math.round(4 + minutes / 8), 5, 15);
+        const segmentItems = 4;
+        return {
+          photos, segments,
+          values: {
+            final_items: finalItems, final_tokens: clamp(tens(finalItems * 80 + 100), 32, 1500),
+            summary_items: segmentItems, segment_tokens: tens(segmentItems * 80 + 40),
+            vision_tokens: clamp(tens(lines * 55 + 40), 32, 1024)
+          }
+        };
+      }
+      const REC_LABEL = {final_items: '최종 노트 항목', final_tokens: '최종 노트 토큰', summary_items: '부분 노트 항목', segment_tokens: '부분 노트 토큰', vision_tokens: '판서 분석 토큰'};
+      function updateRecommend() {
+        const box = $('recommendBox');
+        const seconds = upload && upload.duration;
+        box.hidden = formMode !== 'video' || !upload;
+        if (box.hidden) return;
+        if (!seconds) {
+          $('recommendTitle').textContent = upload.done ? '영상 길이를 알 수 없어 추천값을 계산하지 못했습니다.' : '영상 길이를 확인하는 중입니다.';
+          $('recommendList').replaceChildren(); $('recommendNote').textContent = ''; $('recommendApply').hidden = true;
+          return;
+        }
+        const interval = Number($('f_interval').value) || 10, lines = Number($('gen_vision_lines').value) || 4;
+        const r = recommend(seconds, interval, lines);
+        const minutes = Math.max(1, Math.round(seconds / 60));
+        $('recommendTitle').textContent = `영상 ${minutes}분 기준 추천값`;
+        $('recommendList').replaceChildren(...Object.entries(r.values).map(([key, value]) => {
+          const row = document.createElement('div'), dt = document.createElement('dt'), dd = document.createElement('dd');
+          const now = Number($('gen_' + key).value);
+          dt.textContent = REC_LABEL[key]; dd.textContent = now === value ? String(value) : `${value} (지금 ${now})`;
+          row.append(dt, dd); return row;
+        }));
+        $('recommendNote').textContent = `예상: 사진 최대 ${r.photos}장, 부분 노트 약 ${r.segments}개`;
+        const same = Object.entries(r.values).every(([key, value]) => Number($('gen_' + key).value) === value);
+        $('recommendApply').hidden = false;
+        $('recommendApply').disabled = same;
+        $('recommendApply').textContent = same ? '추천값 적용됨' : '추천값 적용';
+        box.dataset.values = JSON.stringify(r.values);
+      }
+      $('recommendApply').addEventListener('click', () => {
+        const values = JSON.parse($('recommendBox').dataset.values || '{}');
+        for (const [key, value] of Object.entries(values)) $('gen_' + key).value = value;
+        updateRecommend();
+      });
+      $('settingsForm').addEventListener('input', event => {
+        if (['f_interval', 'gen_vision_lines'].includes(event.target.id) || event.target.id.startsWith('gen_')) updateRecommend();
+      });
+
+      function pickFile(file) {
+        $('pickError').textContent = '';
+        if (!file) return;
+        readDuration(file);
+        if (file.size > 1024 ** 3) { $('pickError').textContent = '1GB 이하의 영상을 고르세요.'; return; }
+        $('pickedName').textContent = file.name;
+        $('pickedSize').textContent = size(file.size);
+        $('pickedPanel').hidden = false;
+        $('pickNext').onclick = () => { startUpload(file); go('#/video/settings'); };
+        $('pickNext').focus();
+      }
+      $('videoFile').addEventListener('change', () => pickFile($('videoFile').files[0]));
+      const drop = $('dropZone');
+      drop.addEventListener('dragover', e => { e.preventDefault(); drop.dataset.over = true; });
+      drop.addEventListener('dragleave', () => { drop.dataset.over = false; });
+      drop.addEventListener('drop', e => { e.preventDefault(); drop.dataset.over = false; pickFile(e.dataTransfer.files[0]); });
+      function startUpload(file) {
+        if (upload && upload.xhr && !upload.done) upload.xhr.abort();
+        pendingStart = false;
+        const xhr = new XMLHttpRequest();
+        upload = {file, xhr, loaded: 0, done: false, id: null, error: '', duration: pickedDuration};
+        xhr.open('POST', '/api/video');
+        xhr.setRequestHeader('Content-Type', 'application/octet-stream');
+        xhr.setRequestHeader('X-File-Name', encodeURIComponent(file.name));
+        xhr.upload.onprogress = e => { if (e.lengthComputable && upload && upload.xhr === xhr) { upload.loaded = e.loaded / e.total; renderUpload(); } };
+        xhr.onload = async () => {
+          if (!upload || upload.xhr !== xhr) return;
+          try {
+            const result = JSON.parse(xhr.responseText);
+            if (xhr.status !== 200) throw Error(result.error);
+            Object.assign(upload, {done: true, loaded: 1, id: result.upload_id});
+            if (!upload.duration && result.duration) upload.duration = result.duration;
+            renderUpload();
+            if (pendingStart) await startVideo();
+          } catch (e) {
+            upload.error = e.message || '업로드에 실패했습니다.';
+            pendingStart = false;
+            renderUpload();
+          }
+        };
+        xhr.onerror = () => { if (upload && upload.xhr === xhr) { upload.error = '연결이 끊겨 업로드하지 못했습니다.'; pendingStart = false; renderUpload(); } };
+        xhr.send(file);
+      }
+      function renderUpload() {
+        if (!upload) return;
+        $('uploadName').textContent = upload.file.name;
+        $('uploadText').textContent = upload.error ? '업로드 실패' : upload.done ? '업로드 완료' : `업로드 ${Math.floor(upload.loaded * 100)}%`;
+        setFill($('uploadFill'), upload.loaded);
+        $('uploadError').textContent = upload.error;
+        updateFormState();
+        updateRecommend();
+      }
+      async function startVideo() {
+        try {
+          const result = await api.post('/api/video/start', {upload_id: upload.id});
+          upload = null;
+          pendingStart = false;
+          await refreshJob();
+          go('#/job/' + encodeURIComponent(result.session_id));
+        } catch (e) {
+          pendingStart = false;
+          $('formError').textContent = e.message;
+          updateFormState();
+        }
+      }
+      $('videoBack').addEventListener('click', () => { if (upload && upload.xhr && !upload.done) upload.xhr.abort(); upload = null; pendingStart = false; });
+
+      // ---------- screens
+      function renderHome() {
+        show('home');
+        const live = job && job.active;
+        const rec = $('homeRecord');
+        rec.href = '#/record';
+        $('homeRecordState').textContent = live ? '녹화 중' : browserCapture() ? '이 브라우저의 카메라로 녹화' : '대기 중';
+        $('homeClock').textContent = live ? clock(since(live.started)) : '00:00:00';
+        $('homeClock').dataset.idle = !live;
+        $('homeRecordState').dataset.live = !!live;
+        $('homeRecordAction').textContent = live ? '진행 상황 보기' : '녹화 준비';
+        $('homeRecordAction').classList.toggle('primary', !!live);
+        setFill($('homeLevel'), live ? levelOf(job.devices.audio) / 100 : 0);
+        const running = job && job.summary_running, s = job && job.summary;
+        const video = $('homeVideo');
+        if (running && s && s.session === running) {
+          video.href = '#/job/' + encodeURIComponent(running);
+          $('homeVideoState').textContent = '강의 노트 작성 중';
+          $('homeReading').textContent = Math.floor(s.percent) + '%'; $('homeReading').dataset.idle = false;
+          $('homeVideoState').dataset.live = true;
+          $('homeVideoAction').textContent = '진행 상황 보기';
+          setFill($('homeJob'), s.percent / 100);
+        } else {
+          video.href = '#/video';
+          $('homeVideoState').textContent = '영상 최대 크기';
+          $('homeReading').textContent = '1 GB'; $('homeReading').dataset.idle = true;
+          $('homeVideoState').dataset.live = false;
+          $('homeVideoAction').textContent = '영상 선택';
+          setFill($('homeJob'), 0);
+        }
+      }
+      function deviceList(target) {
+        if (!job) return;
+        const d = job.devices;
+        const items = browserCapture() || (job.active && job.active.capture === 'browser')
+          ? [['카메라', d.camera === '대기' ? '브라우저 카메라' : d.camera], ['마이크', d.audio === '대기' ? '브라우저 마이크' : d.audio]]
+          : [['카메라', d.camera], ['마이크', d.audio], ['기기 버튼', d.gpio ? '오류: ' + d.gpio : (status && status.mock ? '테스트 모드' : '준비됨')]];
+        target.replaceChildren(...items.map(([k, v]) => { const box = document.createElement('div'); const dt = document.createElement('dt'); const dd = document.createElement('dd'); dt.textContent = k; dd.textContent = v; box.append(dt, dd); return box; }));
+      }
+      function renderRecord(sid) {
+        if (job && job.active) {
+          sessionStorage.setItem('lastRecording', job.active.id);
+          return renderLive();
+        }
+        const last = sessionStorage.getItem('lastRecording');
+        if (!sid && last && viewing === 'record-live') { sessionStorage.removeItem('lastRecording'); location.replace('#/record/' + encodeURIComponent(last)); return; }
+        if (sid) return renderDone(sid);
+        show('record-setup');
+        $('recordSetupNote').textContent = browserCapture()
+          ? '브라우저의 카메라와 마이크로 녹화합니다. 녹화가 끝날 때까지 이 탭을 닫지 마세요.'
+          : '기기 버튼을 누르면 이 설정으로 녹화를 시작합니다.';
+        deviceList($('recordDevices'));
+        mountForm('record', 'recordFormSlot');
+      }
+      async function renderLive() {
+        show('record-live');
+        const active = job.active;
+        $('liveTitle').textContent = active.title + ' 녹화 중';
+        $('liveElapsed').textContent = clock(since(active.started));
+        const level = levelOf(job.devices.audio);
+        $('liveLevelText').textContent = level + '%';
+        setFill($('liveLevel'), level / 100);
+        $('stopButton').disabled = active.status === '종료 중' || capture.stopping;
+        $('stopButton').textContent = active.status === '종료 중' || capture.stopping ? '마무리하는 중' : '녹화 종료';
+        $('captureResume').hidden = active.capture !== 'browser' || capture.sid === active.id || active.status === '종료 중';
+        if (capture.sid === active.id) $('liveError').textContent = capture.error;
+        deviceList($('liveDevices'));
+        const ai = job.live_ai;
+        $('figStt').textContent = ai ? ai.transcribed : 0;
+        $('figLive').textContent = ai ? ai.summaries : 0;
+        $('liveAiDetail').textContent = ai ? (ai.detail ? `${ai.status}: ${ai.detail}` : ai.status) : '';
+        if (Date.now() - liveFilesAt > 3000) {
+          liveFilesAt = Date.now();
+          try { liveFiles = await api.get('/api/sessions/' + encodeURIComponent(active.id)); } catch (_) { return; }
+          if (!job.active || job.active.id !== active.id) return;
+          $('figPhotos').textContent = liveFiles.photos.length;
+          $('figAudio').textContent = liveFiles.audio.length;
+          if (liveFiles.transcript) $('liveTranscript').textContent = '…' + liveFiles.transcript.slice(-600);
+          const summaries = liveFiles.live_summaries || [];
+          if (summaries.length) $('liveSummary').textContent = summaries[summaries.length - 1].text;
+          const name = liveFiles.photos[0], box = $('liveSnapshot');
+          if (name && box.dataset.name !== name) {
+            const img = document.createElement('img');
+            img.className = 'snapshot'; img.alt = '가장 최근에 찍은 판서 사진';
+            img.src = `/api/sessions/${encodeURIComponent(active.id)}/photos/${encodeURIComponent(name)}`;
+            box.replaceChildren(img); box.dataset.name = name;
+          }
+        }
+      }
+      $('stopButton').addEventListener('click', async () => {
+        $('stopButton').disabled = true;
+        try {
+          if (capture.sid && job && job.active && capture.sid === job.active.id) { capture.stopping = true; await flushCapture(); }
+          await api.post('/api/stop');
+          stopCapture();
+          await refreshJob();
+        } catch (e) { $('liveError').textContent = e.message; $('stopButton').disabled = false; }
+        finally { capture.stopping = false; }
+      });
+      $('captureResumeButton').addEventListener('click', async () => {
+        $('liveError').textContent = '';
+        try {
+          const stream = await openMedia();
+          if (job && job.active && job.active.capture === 'browser') beginCapture(job.active.id, stream);
+          else stream.getTracks().forEach(t => t.stop());
+        } catch (e) { $('liveError').textContent = e.message; }
+        render();
+      });
+
+      // ---------- recording in the browser, for a server without its own camera and microphone (a PC, not the Pi).
+      // The microphone goes to the server as 16 kHz PCM about once a second and a camera frame every photo
+      // interval; both are driven from the audio callback, which keeps running when the tab is in the background.
+      const browserCapture = () => !!(status && status.capture === 'browser');
+      const capture = {sid: null, stream: null, ctx: null, video: null, pcm: [], bytes: 0, phase: 0, peak: 0,
+                       busy: false, photoBusy: false, photoAt: 0, error: '', stopping: false};
+      async function openMedia() {
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+          throw Error(`이 주소에서는 브라우저가 카메라와 마이크를 열지 않습니다. 서버 컴퓨터에서 http://127.0.0.1:${location.port || 80} 으로 열거나 https 주소로 접속하세요.`);
+        }
+        const video = {width: {ideal: 1920}, height: {ideal: 1080}, facingMode: 'environment'};
+        try {
+          return await navigator.mediaDevices.getUserMedia({audio: {channelCount: 1}, video});
+        } catch (e) {
+          if (e.name === 'NotAllowedError') throw Error('카메라와 마이크 권한이 거부되었습니다. 주소창 왼쪽의 사이트 설정에서 허용한 뒤 다시 시작하세요.');
+          if (e.name !== 'NotFoundError' && e.name !== 'NotReadableError' && e.name !== 'OverconstrainedError') throw Error('카메라와 마이크를 열지 못했습니다: ' + e.message);
+          try { return await navigator.mediaDevices.getUserMedia({audio: {channelCount: 1}}); }  // no usable camera: record the voice only
+          catch (_) { throw Error('마이크를 찾을 수 없거나 다른 프로그램이 쓰고 있습니다.'); }
+        }
+      }
+      function beginCapture(sid, stream) {
+        stopCapture();
+        Object.assign(capture, {sid, stream, pcm: [], bytes: 0, phase: 0, peak: 0, busy: false, photoBusy: false, photoAt: 0, error: ''});
+        if (stream.getVideoTracks().length) {
+          const video = document.createElement('video');
+          video.muted = true; video.playsInline = true; video.srcObject = stream;
+          video.play().catch(() => {});
+          capture.video = video;
+        } else capture.error = '카메라가 없어 녹음만 합니다.';
+        const ctx = new AudioContext();
+        const node = ctx.createScriptProcessor(4096, 1, 1);
+        const ratio = ctx.sampleRate / 16000;
+        node.onaudioprocess = event => {
+          if (capture.ctx !== ctx || capture.stopping) return;  // stopping: send what is left, add nothing
+          const input = event.inputBuffer.getChannelData(0);
+          const out = new Int16Array(Math.ceil(input.length / ratio) + 1);
+          let n = 0, t = capture.phase;
+          for (; t < input.length; t += ratio) {  // average each 1/16000 s window down to one sample
+            const a = Math.floor(t), b = Math.min(input.length, Math.max(a + 1, Math.floor(t + ratio)));
+            let sum = 0;
+            for (let k = a; k < b; k++) sum += input[k];
+            const v = Math.max(-1, Math.min(1, sum / (b - a)));
+            capture.peak = Math.max(capture.peak, Math.abs(v));
+            out[n++] = Math.round(v * 32767);
+          }
+          capture.phase = t - input.length;
+          capture.pcm.push(out.slice(0, n)); capture.bytes += n * 2;
+          if (capture.bytes >= 32000) sendAudio();
+          const interval = (status && status.settings.photo_interval || 10) * 1000;
+          if (Date.now() - capture.photoAt >= interval) sendPhoto();
+        };
+        ctx.createMediaStreamSource(stream).connect(node);
+        node.connect(ctx.destination);  // the processor only runs when connected; it writes silence
+        capture.ctx = ctx;
+        ctx.resume().catch(() => {});
+      }
+      function captureFailed(message, final) {
+        capture.error = message;
+        if (final) stopCapture();
+      }
+      async function sendAudio() {
+        if (capture.busy || !capture.bytes) return;
+        const sid = capture.sid, parts = capture.pcm, bytes = capture.bytes;
+        const body = new Int16Array(bytes / 2);
+        let at = 0;
+        for (const part of parts) { body.set(part, at); at += part.length; }
+        const level = Math.min(100, Math.round(capture.peak * 100));
+        capture.pcm = []; capture.bytes = 0; capture.peak = 0; capture.busy = true;
+        try {
+          const r = await fetch('/api/capture/audio', {method: 'POST', body, headers: {'Content-Type': 'application/octet-stream', 'X-Session': sid, 'X-Level': String(level)}});
+          if (!r.ok) { const v = await r.json().catch(() => ({})); captureFailed(v.error || '녹음을 서버에 보내지 못했습니다.', true); }
+          else if (capture.error && capture.error !== '카메라가 없어 녹음만 합니다.') capture.error = '';
+        } catch (_) {
+          // the server did not answer: keep the audio (up to two minutes) and send it with the next piece
+          if (capture.sid === sid && capture.bytes < 16000 * 2 * 120) { capture.pcm.unshift(body); capture.bytes += body.length * 2; }
+          captureFailed('서버에 연결할 수 없어 녹음을 모아 두는 중입니다.', false);
+        }
+        capture.busy = false;
+      }
+      function sendPhoto() {
+        const video = capture.video;
+        if (!video || capture.photoBusy || video.readyState < 2 || !video.videoWidth) return;
+        capture.photoAt = Date.now(); capture.photoBusy = true;
+        const canvas = document.createElement('canvas');
+        canvas.width = video.videoWidth; canvas.height = video.videoHeight;
+        canvas.getContext('2d').drawImage(video, 0, 0);
+        const sid = capture.sid;
+        canvas.toBlob(async blob => {
+          try {
+            if (!blob) return;
+            const r = await fetch('/api/capture/photo', {method: 'POST', body: blob, headers: {'Content-Type': 'image/jpeg', 'X-Session': sid}});
+            if (!r.ok) { const v = await r.json().catch(() => ({})); captureFailed(v.error || '사진을 서버에 보내지 못했습니다.', false); }
+          } catch (_) { captureFailed('서버에 연결할 수 없어 사진을 보내지 못했습니다.', false); }
+          finally { capture.photoBusy = false; }
+        }, 'image/jpeg', .9);
+      }
+      async function flushCapture() {
+        for (let i = 0; i < 100 && capture.sid && (capture.busy || capture.bytes); i++) {
+          sendAudio();
+          await new Promise(r => setTimeout(r, 100));
+        }
+      }
+      function stopCapture() {
+        if (capture.ctx) capture.ctx.close().catch(() => {});
+        if (capture.stream) capture.stream.getTracks().forEach(t => t.stop());
+        Object.assign(capture, {sid: null, stream: null, ctx: null, video: null, pcm: [], bytes: 0});
+      }
+      addEventListener('beforeunload', event => { if (capture.sid) event.preventDefault(); });
+      function renderDone(sid) {
+        show('record-done');
+        const s = sessionById(sid);
+        $('doneFiles').href = '#/records/' + encodeURIComponent(sid);
+        if (!s) { $('doneDetail').textContent = status ? '기록을 찾을 수 없습니다.' : '불러오는 중입니다.'; $('doneSummarize').disabled = true; return; }
+        const minutes = s.ended ? Math.max(0, Math.round((Date.parse(s.ended) - Date.parse(s.started)) / 60000)) : 0;
+        $('doneTitle').textContent = s.status === '중단됨' ? '녹화가 중단되었습니다' : '녹화를 마쳤습니다';
+        $('doneDetail').textContent = `${s.title}: ${minutes}분 녹화 (${dateText(s.started)} 시작)`;
+        const running = RUNNING.includes(s.summary_status);
+        $('doneSummarize').disabled = running || !!(job && job.summary_running);
+        $('doneSummarize').textContent = s.summary_status === '완료' ? '강의 노트 다시 만들기' : '강의 노트 만들기';
+        $('doneSummarize').onclick = () => summarize(sid, $('doneError'));
+      }
+      async function summarize(sid, errorEl) {
+        errorEl.textContent = '';
+        try { await api.post('/api/summarize', {session_id: sid}); await refreshJob(); go('#/job/' + encodeURIComponent(sid)); }
+        catch (e) { errorEl.textContent = e.message; }
+      }
+      function renderJob(sid) {
+        show('job');
+        const row = sessionById(sid), live = job && job.summary && job.summary.session === sid ? job.summary : null;
+        const statusText = live ? live.status : (row && row.summary_status) || '대기 중';
+        const detail = live ? live.detail : (row && row.summary_detail) || '';
+        const percent = live ? live.percent : (statusText === '완료' ? 100 : 0);
+        const running = job && job.summary_running === sid;
+        $('jobTitle').textContent = (row ? row.title : '강의') + (statusText === '완료' ? ' 노트 완성' : ' 노트 만드는 중');
+        $('jobPercent').textContent = Math.floor(percent) + '%';
+        setFill($('jobFill'), percent / 100);
+        $('jobBar').setAttribute('aria-valuenow', Math.floor(percent));
+        $('jobElapsed').textContent = live && live.started ? '경과 ' + clock(running ? Date.now() / 1000 - live.started : 0).replace(/^00:/, '') : '';
+        if (!running) $('jobElapsed').textContent = '';
+        const video = live ? live.video : !!(row && row.title.startsWith('영상'));
+        const names = video ? [['영상 처리', '음성과 사진 나누기'], ['사진 정리', '겹치는 사진 빼기'], ['음성 인식', '받아쓰기'], ['판서 분석', '사진 읽기'], ['강의 노트', '노트 쓰기']] : [['음성 인식', '받아쓰기'], ['판서 분석', '사진 읽기'], ['강의 노트', '노트 쓰기']];
+        const order = (video ? ['영상 처리 중', '사진 정리 중'] : []).concat(['음성 인식 중', '판서 분석 중', '요약 중']);
+        const failedAt = ['오류', '중단됨'].includes(statusText) ? Object.keys((live && live.streams) || {}).reduce((n, key) => Math.max(n, names.findIndex(([name]) => name === key)), -1) : -1;
+        const current = statusText === '완료' ? names.length : failedAt >= 0 ? failedAt : order.indexOf(statusText);
+        if (stageView.sid !== sid) stageView = {sid, stage: null};
+        const liveStage = names[current] ? names[current][0] : null;
+        const shown = stageView.stage || liveStage;
+        $('jobStages').replaceChildren(...names.map(([name, note], i) => {
+          const li = document.createElement('li');
+          li.dataset.state = i < current ? 'done' : i === current ? 'current' : 'todo';
+          const strong = document.createElement('span'); strong.textContent = name;
+          const small = document.createElement('small'); small.textContent = i < current ? '끝남' : i === current ? '진행 중' : note;
+          if (i <= current) {  // a stage that has started can be opened
+            const button = document.createElement('button');
+            button.type = 'button';
+            button.setAttribute('aria-pressed', name === shown);
+            button.onclick = () => { stageView.stage = name === liveStage ? null : name; renderJob(sid); };
+            button.append(strong, small);
+            li.append(button);
+            return li;
+          }
+          li.append(strong, small);
+          return li;
+        }));
+        const failed = ['오류', '중단됨'].includes(statusText);
+        $('jobDetail').textContent = failed ? '' : detail;
+        $('jobError').textContent = failed ? detail || '작업이 멈췄습니다.' : '';
+        $('jobOpen').hidden = statusText !== '완료';
+        $('jobOpen').href = '#/records/' + encodeURIComponent(sid);
+        $('jobRetry').hidden = !failed;
+        $('jobRetry').onclick = () => summarize(sid, $('jobError'));
+        $('jobCancel').hidden = !running;
+        // the output panel shows the stage picked above, or the one running now
+        const streams = (live && live.streams) || {};
+        const following = !stageView.stage;
+        const text = streams[shown] || (stageFallback.sid === sid && stageFallback[shown]) || '';
+        const writing = running && following && ['음성 인식 중', '판서 분석 중', '요약 중'].includes(statusText);
+        $('streamPanel').hidden = !text && !writing;
+        $('streamTitle').textContent = shown ? shown + (STAGE_KIND[shown] ? ' 출력' : ' 기록') : '모델 출력';
+        $('streamLabel').textContent = following && live && live.stream_stage === shown ? live.stream_label : '';
+        $('streamLabel').hidden = !$('streamLabel').textContent;
+        $('streamFollow').hidden = following || !running;
+        const photosShown = shown === '사진 정리';
+        $('streamText').hidden = photosShown && dedupView.sid === sid && dedupView.items.length > 0;
+        $('dedupView').hidden = !photosShown || $('streamText').hidden === false;
+        if (photosShown) { loadDedup(sid, running); if (dedupView.items.length) $('streamPanel').hidden = false; }
+        if (writing) typer.set(shown, text, true);
+        else typer.show(shown, text || '이 단계의 출력이 없습니다.');
+        // after a restart the server has no stage output: the record keeps the transcript, the board text and the note
+        if (statusText === '완료' && stageFallback.sid !== sid) loadStageFallback(sid);
+      }
+      // the photo sorting, photo by photo: a small copy of each with what the comparison saw drawn on it
+      function dedupCard(base, item, n) {
+        const li = document.createElement('li'); li.dataset.kept = item.kept;
+        const img = document.createElement('img');
+        img.loading = 'lazy'; img.alt = `${item.file} ${item.kept ? '남김' : '뺌'}: ${item.reason}`;
+        img.src = base + encodeURIComponent(item.file) + '?n=' + n;
+        const name = document.createElement('span'); name.className = 'name';
+        const file = document.createElement('span'); file.textContent = item.file;
+        const verdict = document.createElement('span'); verdict.className = 'verdict'; verdict.textContent = item.kept ? '남김' : '뺌';
+        name.append(file, verdict);
+        const why = document.createElement('span'); why.className = 'why';
+        why.textContent = item.kept || !item.matches ? item.reason : `${item.reason} (${item.matches}과 비교)`;
+        li.append(img, name, why);
+        return li;
+      }
+      function dedupCount(items) {
+        const kept = items.filter(item => item.kept).length;
+        return items.length ? `${items.length}장 중 ${kept}장 남김` : '';
+      }
+      let recordDedupSid = null;
+      async function loadRecordDedup(sid) {
+        if (recordDedupSid === sid) return;
+        recordDedupSid = sid;
+        $('recordDedup').hidden = true;
+        $('recordDedupGrid').replaceChildren();
+        try {
+          const data = await api.get('/api/sessions/' + encodeURIComponent(sid) + '/dedup');
+          if (recordDedupSid !== sid) return;
+          const items = data.decisions || [];
+          const base = '/api/sessions/' + encodeURIComponent(sid) + '/dedup/';
+          $('recordDedupGrid').replaceChildren(...items.map((item, i) => dedupCard(base, item, i)));
+          $('recordDedupSummary').textContent = dedupCount(items);
+          $('recordDedup').hidden = !items.length;
+        } catch (_) { recordDedupSid = null; }
+      }
+      let dedupView = {sid: null, items: [], at: 0, busy: false};
+      async function loadDedup(sid, running) {
+        if (dedupView.busy || (dedupView.sid === sid && Date.now() - dedupView.at < (running ? 1500 : 60000))) return;
+        dedupView.busy = true;
+        try {
+          const data = await api.get('/api/sessions/' + encodeURIComponent(sid) + '/dedup');
+          if (dedupView.sid !== sid) { dedupView.sid = sid; dedupView.items = []; $('dedupGrid').replaceChildren(); }
+          const items = data.decisions || [];
+          const grid = $('dedupGrid');
+          // an earlier photo can change verdict later (a later photo of the same board replaces it): redraw then
+          const changed = dedupView.items.some((old, i) => JSON.stringify(old) !== JSON.stringify(items[i]));
+          if (items.length < dedupView.items.length || changed) { grid.replaceChildren(); dedupView.items = []; }
+          const atBottom = grid.scrollHeight - grid.scrollTop - grid.clientHeight < 40;
+          const base = '/api/sessions/' + encodeURIComponent(sid) + '/dedup/';
+          grid.append(...items.slice(dedupView.items.length).map((item, i) => dedupCard(base, item, dedupView.items.length + i)));
+          dedupView.items = items;
+          $('dedupSummary').textContent = dedupCount(items);
+          if (atBottom) grid.scrollTop = grid.scrollHeight;
+        } catch (_) { /* the stage text stays */ }
+        dedupView.at = Date.now(); dedupView.busy = false;
+        if (route()[0] === 'job' && route()[1] === sid) renderJob(sid);
+      }
+      const STAGE_KIND = {'음성 인식': 1, '판서 분석': 1, '강의 노트': 1};
+      let stageView = {sid: null, stage: null}, stageFallback = {sid: null};
+      async function loadStageFallback(sid) {
+        stageFallback = {sid};
+        try {
+          const data = await api.get('/api/sessions/' + encodeURIComponent(sid));
+          stageFallback = {sid, '음성 인식': data.transcript || '', '판서 분석': data.vision || '', '강의 노트': data.summary || ''};
+          if (route()[0] === 'job' && route()[1] === sid) renderJob(sid);
+        } catch (_) { stageFallback = {sid: null}; }
+      }
+      $('streamFollow').addEventListener('click', () => { stageView.stage = null; const sid = route()[1]; if (sid) renderJob(sid); });
+
+      // ---------- the stream types itself out: the server sends text in bursts once a second,
+      // the page spends that second writing it, Hangul built up jamo by jamo (ㅎ, 하, 한)
+      const typer = (() => {
+        const box = $('streamText');
+        const LEAD = 'ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ';
+        const VOWEL_BASE = {9: 8, 10: 8, 11: 8, 14: 13, 15: 13, 16: 13, 19: 18};          // ㅘㅙㅚ from ㅗ, ㅝㅞㅟ from ㅜ, ㅢ from ㅡ
+        const TAIL_BASE = {3: 1, 5: 4, 6: 4, 9: 8, 10: 8, 11: 8, 12: 8, 13: 8, 14: 8, 15: 8, 18: 17}; // ㄳ from ㄱ, ㄵㄶ from ㄴ, ㄺ.. from ㄹ, ㅄ from ㅂ
+        const syllable = (l, v, t) => String.fromCharCode(0xAC00 + (l * 21 + v) * 28 + t);
+        const stagesOf = new Map();
+        function stages(ch) {
+          if (stagesOf.has(ch)) return stagesOf.get(ch);
+          const code = ch.charCodeAt(0) - 0xAC00;
+          let list = [ch];
+          if (code >= 0 && code < 11172) {
+            const l = Math.floor(code / 588), v = Math.floor(code % 588 / 28), t = code % 28;
+            list = [LEAD[l]];
+            if (v in VOWEL_BASE) list.push(syllable(l, VOWEL_BASE[v], 0));
+            if (t) {
+              list.push(syllable(l, v, 0));
+              if (t in TAIL_BASE) list.push(syllable(l, v, TAIL_BASE[t]));
+            }
+            list.push(ch);
+          }
+          stagesOf.set(ch, list);
+          return list;
+        }
+        const still = matchMedia('(prefers-reduced-motion: reduce)');
+        const seen = new Map();  // how far each stage's text has been shown
+        let label = null, target = '', index = 0, stage = 0, budget = 0, last = 0, frame = 0, live = false, gap = 1, grewAt = 0;
+        function paint() {
+          const atBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 40;
+          const partial = index < target.length && stage > 0 ? stages(target[index])[stage - 1] : '';
+          const text = target.slice(0, index) + partial;
+          box.textContent = text || (live ? '모델을 불러오는 중입니다.' : '');
+          box.dataset.live = live && index >= target.length;
+          if (atBottom) box.scrollTop = box.scrollHeight;
+        }
+        function tick(now) {
+          frame = 0;
+          const left = target.length - index;
+          if (left <= 0) { paint(); return; }
+          // spread what is waiting over the time the next burst usually takes to arrive, so the
+          // typing runs on instead of stopping and starting; never slower than a steady typist
+          const rate = Math.max(20, left * 2.2 / Math.max(0.6, gap * 1.15));
+          budget += Math.min(0.1, (now - (last || now)) / 1000) * rate;
+          last = now;
+          while (budget >= 1 && index < target.length) {
+            budget -= 1;
+            stage += 1;
+            if (stage >= stages(target[index]).length) { index += 1; stage = 0; }
+          }
+          paint();
+          frame = requestAnimationFrame(tick);
+        }
+        return {
+          // show a whole text at once (a finished stage), so coming back to it never types it over again
+          show(nextLabel, text) {
+            seen.set(label, index);
+            live = false; label = nextLabel; target = text; index = text.length; stage = 0;
+            if (frame) { cancelAnimationFrame(frame); frame = 0; }
+            box.textContent = text; box.dataset.live = false;
+          },
+          set(nextLabel, text, writing) {
+            live = writing;
+            if (nextLabel !== label) {
+              // back on a stage seen before: carry on from where its text had got to
+              seen.set(label, index);
+              label = nextLabel;
+              const at = Math.min(seen.get(label) || 0, text.length);
+              target = text.slice(0, at); index = at; stage = 0;
+            }
+            if (!text.startsWith(target.slice(0, index))) {
+              // the server keeps only the tail of a long stream: keep the same amount still to type
+              const behind = target.length - index;
+              index = Math.max(0, text.length - behind); stage = 0;
+            }
+            if (text.length > target.length) {
+              const now = performance.now();
+              if (grewAt) gap = Math.min(3, gap * 0.7 + (now - grewAt) / 1000 * 0.3);  // seconds between bursts, smoothed
+              grewAt = now;
+            }
+            target = text;
+            if (still.matches || target.length - index > 6000) { index = target.length; stage = 0; }
+            if (!frame) { last = 0; budget = 0; frame = requestAnimationFrame(tick); }
+          }
+        };
+      })();
+      $('jobCancel').addEventListener('click', async () => {
+        if (!confirm('강의 노트 만들기를 멈출까요? 끝난 받아쓰기와 사진 분석은 다음에 다시 씁니다.')) return;
+        try { await api.post('/api/summary/cancel'); await refreshJob(); } catch (e) { $('jobError').textContent = e.message; }
+      });
+      function renderRecords() {
+        show('records');
+        if (!status) return;
+        const key = JSON.stringify(status.sessions) + (job && job.summary_running);
+        if (key === rowsKey) return;
+        rowsKey = key;
+        const body = $('recordRows');
+        if (!status.sessions.length) {
+          const tr = document.createElement('tr'), td = document.createElement('td');
+          td.colSpan = 5; td.className = 'muted'; td.textContent = '아직 기록이 없습니다. 처음 화면에서 녹화를 시작하거나 영상을 올리세요.';
+          tr.append(td); body.replaceChildren(tr); return;
+        }
+        body.replaceChildren(...status.sessions.map(s => {
+          const tr = document.createElement('tr');
+          const a = document.createElement('a'); a.className = 'title-link'; a.href = '#/records/' + encodeURIComponent(s.id); a.textContent = s.title;
+          const cells = [a, dateText(s.started), s.status, s.summary_status || '없음'];
+          cells.forEach(c => { const td = document.createElement('td'); td.append(c); tr.append(td); });
+          const td = document.createElement('td');
+          if (RUNNING.includes(s.summary_status)) {
+            const link = document.createElement('a'); link.className = 'btn small-btn'; link.href = '#/job/' + encodeURIComponent(s.id); link.textContent = '진행 상황';
+            td.append(link);
+          } else {
+            const del = document.createElement('button'); del.type = 'button'; del.className = 'btn quiet danger small-btn'; del.textContent = '삭제';
+            del.disabled = !!(job && job.active && job.active.id === s.id);
+            del.onclick = () => deleteSession(s);
+            td.append(del);
+          }
+          tr.append(td);
+          return tr;
+        }));
+      }
+      async function deleteSession(s) {
+        if (!confirm(`"${s.title}" 기록의 사진, 녹음, 분석 결과를 모두 삭제할까요? 되돌릴 수 없습니다.`)) return;
+        try { await api.post('/api/session/delete', {session_id: s.id}); rowsKey = ''; await refreshStatus(); go('#/records'); }
+        catch (e) { alert(e.message); }
+      }
+      // PDF: a copy of the rendered note (formulas already typeset) goes on a print-only sheet, and the
+      // browser's print dialog saves it; the page title becomes the suggested file name
+      function printNote(s) {
+        const sheet = document.createElement('article');
+        sheet.className = 'print-sheet';
+        const title = document.createElement('h1'); title.className = 'print-title'; title.textContent = s.title;
+        const meta = document.createElement('p'); meta.className = 'print-meta'; meta.textContent = `${dateText(s.started)} 강의 노트`;
+        const note = $('summaryText').cloneNode(true);
+        note.removeAttribute('id'); note.className = 'markdown';
+        sheet.append(title, meta, note);
+        document.body.append(sheet);
+        document.body.dataset.print = 'note';
+        const pageTitle = document.title;
+        document.title = `${s.title} 강의 노트`.replace(/[\\/:*?"<>|#]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 120);
+        const done = () => { sheet.remove(); delete document.body.dataset.print; document.title = pageTitle; };
+        addEventListener('afterprint', done, {once: true});
+        print();
+      }
+      async function renderSession(sid) {
+        show('session');
+        const s = sessionById(sid);
+        if (!s) { $('sessionTitle').textContent = status ? '기록을 찾을 수 없습니다' : '불러오는 중'; return; }
+        $('sessionTitle').textContent = s.title;
+        $('sessionMeta').textContent = `${dateText(s.started)} 시작, ${s.status}`;
+        const running = RUNNING.includes(s.summary_status);
+        $('sessionJob').hidden = !running;
+        $('sessionJob').href = '#/job/' + encodeURIComponent(sid);
+        $('sessionSummarize').hidden = running || !['완료', '중단됨'].includes(s.status) || !!(job && job.active);
+        $('sessionSummarize').textContent = s.summary_status === '완료' ? '다시 만들기' : '강의 노트 만들기';
+        $('sessionSummarize').onclick = () => summarize(sid, $('sessionError'));
+        $('sessionPdf').onclick = () => printNote(s);
+        $('sessionDelete').disabled = running || !!(job && job.active && job.active.id === sid);
+        $('sessionDelete').onclick = () => deleteSession(s);
+        $('sessionState').textContent = s.summary_status && s.summary_status !== '완료' ? `${s.summary_status}. ${s.summary_detail || ''}` : '';
+        if (sessionSid === sid && Date.now() - sessionAt < 3000) return;
+        sessionSid = sid; sessionAt = Date.now();
+        let data;
+        try { data = await api.get('/api/sessions/' + encodeURIComponent(sid)); } catch (_) { return; }
+        if (route()[1] !== sid) return;
+        const key = sid + JSON.stringify(data);
+        if (key === filesKey) return;
+        filesKey = key;
+        renderNote($('summaryText'), data.summary || '아직 강의 노트가 없습니다.');
+        $('sessionPdf').hidden = !data.summary;
+        $('visionText').textContent = data.vision || '아직 사진 분석 결과가 없습니다.';
+        loadRecordDedup(sid);
+        $('transcriptText').textContent = data.transcript || '음성 인식 결과가 없습니다.';
+        $('liveSummaryText').textContent = (data.live_summaries || []).map(x => `[${x.first} ~ ${x.last}]\n${x.text}`).join('\n\n') || '중간 요약이 없습니다.';
+        const d = data.photo_dedup;
+        $('dedupStatus').textContent = d ? (d.error || `사진 ${d.kept}장 남김 (겹치는 사진 ${d.removed}장 뺌)`) : '';
+        const base = '/api/sessions/' + encodeURIComponent(sid);
+        $('player').hidden = !data.audio.length;
+        for (const [kind, id] of [['photos', 'photos'], ['audio', 'audioFiles']]) {
+          const box = $(id);
+          if (!data[kind].length) { box.textContent = '파일이 없습니다.'; continue; }
+          box.replaceChildren(...data[kind].map(name => {
+            const row = document.createElement('div');
+            const a = document.createElement('a'); a.href = `${base}/${kind}/${encodeURIComponent(name)}`; a.textContent = name;
+            if (kind === 'audio') a.onclick = e => { e.preventDefault(); $('player').src = a.href; $('player').play().catch(() => {}); };
+            else { a.dataset.name = name; a.onclick = e => { e.preventDefault(); showPhoto(base, name); }; }
+            const save = document.createElement('a'); save.href = a.href; save.download = name; save.textContent = '저장';
+            row.append(a, save);
+            return row;
+          }));
+        }
+        // keep the photo the user picked when the list refreshes; otherwise show the first one
+        const keep = previewPhoto.sid === sid && data.photos.includes(previewPhoto.name);
+        showPhoto(base, keep ? previewPhoto.name : data.photos[0], sid);
+      }
+
+      // the photo list opens a photo in the preview above it instead of a new page
+      let previewPhoto = {sid: null, name: null};
+      function showPhoto(base, name, sid = route()[1]) {
+        previewPhoto = {sid, name: name || null};
+        $('previewFigure').hidden = !name;
+        for (const link of $('photos').querySelectorAll('a[data-name]')) link.setAttribute('aria-current', link.dataset.name === name);
+        if (!name) return;
+        let img = $('previewFigure').querySelector('img');
+        if (!img) { img = document.createElement('img'); img.className = 'snapshot'; $('previewFigure').prepend(img); }
+        const src = `${base}/photos/${encodeURIComponent(name)}`;
+        if (img.getAttribute('src') !== src) img.src = src;
+        img.alt = `판서 사진 ${name}`;
+        $('previewName').textContent = name;
+      }
+
+      function render() {
+        const [a, b, c] = route();
+        if (!a) return renderHome();
+        if (a === 'record') return renderRecord(b);
+        if (a === 'video' && b === 'settings') {
+          if (!upload) { location.replace('#/video'); return; }
+          show('video-settings');
+          mountForm('video', 'videoFormSlot');
+          return renderUpload();
+        }
+        if (a === 'video') { show('video-pick'); return; }
+        if (a === 'job' && b) return renderJob(b);
+        if (a === 'records' && b) return renderSession(b);
+        if (a === 'records') return renderRecords();
+        location.replace('#/');
+      }
+
+      // ---------- polling: a light snapshot every second, the full status every few seconds
+      function connection(ok) { $('connection').textContent = ok ? '' : '서버 연결 끊김'; $('connection').dataset.down = !ok; }
+      async function refreshJob() {
+        try { job = await api.get('/api/job'); connection(true); } catch (_) { connection(false); return; }
+        if (capture.sid && !capture.stopping && (!job.active || job.active.id !== capture.sid)) stopCapture();  // ended elsewhere
+      }
+      async function refreshStatus() { try { status = await api.get('/api/status'); connection(true); if (formMode && !formFilled) fillForm(); } catch (_) { connection(false); } }
+      window.addEventListener('hashchange', render);
+      (async () => {
+        await Promise.all([refreshJob(), refreshStatus()]);
+        render();
+        setInterval(async () => { await refreshJob(); render(); }, 1000);
+        setInterval(async () => { await refreshStatus(); }, 4000);
+      })();
+    </script>
+  </body>
+</html>

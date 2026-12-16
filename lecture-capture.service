@@ -1,0 +1,19 @@
+# The recording core (lecture_capture.c): button, LED, microphone, camera. It starts at boot with no
+# network and runs on its own, so the button records even while the web page (lecture-notes) is down,
+# starting or restarting. capture_bridge.py rebuilds the C program when its source changed, then
+# becomes it.
+[Unit]
+Description=Lecture recording core (button, microphone, camera)
+
+[Service]
+WorkingDirectory=%h/Desktop/raspi
+ExecStart=/usr/bin/python3 %h/Desktop/raspi/capture_bridge.py --serve %h/Desktop/raspi/lectures
+StandardOutput=append:%h/Desktop/raspi/lectures/capture.log
+StandardError=inherit
+Restart=always
+RestartSec=2
+# on SIGTERM it closes the recording in progress, keeping every file
+TimeoutStopSec=15
+
+[Install]
+WantedBy=default.target
