@@ -367,7 +367,10 @@ python3 lecture.py
 
 ### 데모 영상
 
-![데모 영상 보기 (https://youtu.be/XjRKEEkEp4U)]
+
+https://github.com/user-attachments/assets/20c17310-b255-4b95-b079-d60f7a08d70b
+
+
 
 ### 시연 순서
 
