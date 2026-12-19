@@ -367,7 +367,7 @@ python3 lecture.py
 
 ### 데모 영상
 
-[데모 영상 보기 (docs/demo.mp4)](docs/demo.mp4)
+![데모 영상 보기 (docs/demo.mp4)](docs/demo.mp4)
 
 ### 시연 순서
 
